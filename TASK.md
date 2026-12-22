@@ -20,7 +20,7 @@ The application serves one clinic at one location.
 |--------|-------------|
 | Owner | full name, phone, email (optional), linked user account (optional) |
 | Pet | owner, name, species (dog, cat, other), breed, sex, date of birth, coloring, chip number (optional) |
-| Employee | full name, role, specialization (veterinarians only), linked user account |
+| Employee | full name, role, specialization (veterinarians only), linked user account, active flag |
 | Service | code, name, category (examination, vaccination, diagnostics, surgery, other), duration, price, active flag |
 | Medication | SKU, name, dosage form, purchase price, sale price, active flag |
 | Appointment | pet, assigned veterinarian, responsible administrator, start time, duration, complaint, anamnesis, examination notes, pet weight, diagnosis, status |
@@ -100,7 +100,7 @@ Any transition not in this table is rejected. `Closed` and `Cancelled` are termi
 
 - **BR-8** Total = sum of quantity × unit price over all line items. Balance = total − sum of payments. The backend calculates both.
 - **BR-9** The unit price is copied from the price list when the item is added. Later price list changes do not affect existing items.
-- **BR-10** Quantity is greater than zero. Money is stored as a decimal with two places, in one currency.
+- **BR-10** Quantity is greater than zero and may have up to two decimal places. Each line amount is rounded half up to two decimal places. Money is stored as a decimal with two places, in one currency.
 - **BR-11** Payments are accepted only in `Ready`, must be greater than zero and cannot exceed the balance.
 - **BR-12** After a rollback to `InProgress`, a line item change that would make the total lower than the amount already paid is rejected.
 
@@ -116,6 +116,7 @@ Any transition not in this table is rejected. `Closed` and `Cancelled` are termi
 
 - **BR-18** The backend enforces every permission. Hiding a button in the UI is not enough.
 - **BR-19** A pet owner who requests another owner's data receives 404, so the response does not reveal that the record exists.
+- **BR-20** Employees are deactivated, not deleted. A deactivated employee cannot sign in, their existing tokens stop working, and they cannot be assigned to new appointments. A veterinarian with appointments that are not `Closed` or `Cancelled`, and the last active administrator, cannot be deactivated.
 
 ## 7. Technology constraints
 
@@ -156,6 +157,7 @@ Any transition not in this table is rejected. `Closed` and `Cancelled` are termi
 - **AC-11** The appointments table filters by status, date range, veterinarian and pet, and is paginated.
 - **AC-12** A pet owner sees only their own data. A request for another owner's pet returns 404.
 - **AC-13** After a pet is soft-deleted, it disappears from lists and search, but staff can still open its past appointments.
+- **AC-14** After an employee is deactivated, signing in fails and a request with their existing token returns 401.
 
 ## 9. Out of scope
 
