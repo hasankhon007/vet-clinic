@@ -37,20 +37,24 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | ID | Assumption | Reason | Affects |
 |----|------------|--------|---------|
 | A1 | An owner's login is optional. The administrator creates it for an existing owner and sets the initial password. The administrator also creates a login for every employee. There is no password change or reset. | Both entities have a linked account and self-registration is out of scope. `TASK.md` does not say how accounts are created. Owner logins: decided by the user. | 4, 5 |
-| A2 | An employee's role does not change after creation. A deactivated employee cannot be reactivated. | `TASK.md` asks for neither a role change nor reactivation. | 4, 21 |
+| A2 | An employee's role does not change after creation. A deactivated employee cannot be reactivated. | `TASK.md` asks for neither a role change nor reactivation. | 4, 20 |
 | A3 | A missing reason returns 400 for every edge that needs one. A failed data guard (T3, T4, R2) returns 409. A wrong role or a veterinarian who is not assigned gets 403. | AC-5 and AC-6 fix only some of these codes. | 8, 11 |
 | A4 | Booking an appointment writes an audit entry (old value empty, new value `Scheduled`). Rescheduling, medical field edits and prescription changes are not audited. | BR-2 lists status changes, line item changes and payments only. | 11, 14, 16 |
 | A5 | The audit log is read per appointment, on the appointment page, by administrators only. | Every `AuditEntry` belongs to an appointment. | 11, 12 |
-| A6 | The past-time rule also applies when rescheduling. While `Scheduled` the administrator can change start, duration, veterinarian and complaint, but not the pet. | BR-5 names time, duration and veterinarian. | 9, 10 |
+| A6 | The past-time rule also applies when rescheduling. On an update it applies when the start is changed. While `Scheduled` the administrator can change start, duration, veterinarian and complaint, but not the pet. | BR-5 names time, duration and veterinarian. | 9, 10 |
 | A7 | Phone numbers must be entered with a leading `+`. Spaces, dashes and brackets are stripped, leaving 8 to 15 digits. No default country code. | BR-13 requires international format but names no country. | 5 |
 | A8 | Name search is partial and case-insensitive. Phone and chip number search match the whole normalised value. | AC-10 asks for partial matching of names only. | 5, 6 |
 | A10 | The line item performer is the assigned veterinarian, set by the backend. A medication line item uses the sale price. | Only the assigned veterinarian may change line items (BR-6). | 15 |
 | A11 | Prescriptions are independent of line items and do not affect the total. | BR-8 counts line items only. | 16, 17 |
 | A12 | Service code and medication SKU are unique. Catalogue items can be reactivated. Deactivation does not affect items already on appointments, whose quantity can still be changed. | BR-17 only forbids adding inactive items. | 7, 15 |
 | A13 | A payment over the balance or outside `Ready` returns 409; an amount of zero or less returns 400. The payment date is the server time. | BR-11 and AC-7 say "rejected" without a code. | 17 |
-| A14 | Pet owners see the medical fields, line items, prescriptions and payments of their pets, but not the audit log or soft-deleted pets. A soft-deleted owner cannot sign in. | User flow 6 says they see "the same history"; BR-15 keeps deleted records readable by staff only. | 13, 19 |
+| A14 | Pet owners see the medical fields, line items, prescriptions and payments of their pets, but not the audit log. They cannot see a soft-deleted pet or its appointments, prescriptions and payments; staff still can. A soft-deleted owner cannot sign in. | User flow 6 says they see "the same history"; BR-15 keeps deleted records readable by staff only. Deleted pet records: decided by the user. | 13, 19 |
 | A15 | Complaint is not a "medical field" in BR-6. Medical fields are weight, anamnesis, examination notes and diagnosis. | The complaint is entered by the administrator at booking. | 9, 14 |
 | A16 | The appointment date range filter includes both the start and the end date. Dates are calendar days in one configured clinic time zone, `Asia/Tashkent` by default, and an appointment belongs to the day on which it starts. | `TASK.md` defines neither the bounds nor the time zone. Bounds and zone: decided by the user. | 10 |
+| A17 | Editing an employee changes full name and specialization only. The login email cannot be changed. | `TASK.md` does not say which fields are editable, and there is no account management beyond creation. | 4 |
+| A18 | A pet cannot be moved to another owner. | `TASK.md` does not ask for ownership transfer. | 6, 13 |
+| A19 | Staff can still get a soft-deleted owner or pet by ID. Writes that target a deleted record or attach something to it return 409. | BR-15 keeps history readable by staff but says nothing about writes. 409 is the code for a conflict. | 13 |
+| A20 | Updating a prescription cannot change its medication. | Simplest way to keep BR-17 on updates. | 16 |
 
 ## Risks
 
@@ -60,7 +64,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | Transition guards are built before line items, prescriptions and payments exist, so guard facts could be left at zero. | One method builds the guard facts. Increments 15, 16 and 17 extend it and each has an HTTP test of the guard. | 11, 15, 16, 17 |
 | Two simultaneous bookings both pass an application-level check. | Database exclusion constraint and a parallel-request test. | 9 |
 | A pet is deleted while it is being booked. | Booking and deletion lock the same pet row. | 13 |
-| A veterinarian is deactivated while being booked, or the last two administrators are deactivated at once. | Booking, rescheduling and deactivation lock the employee row; deactivating an administrator locks all active administrator rows. | 9, 21 |
+| A veterinarian is deactivated while being booked, or the last two administrators are deactivated at once. | Booking, rescheduling and deactivation lock the employee row; deactivating an administrator locks all active administrator rows. | 9, 20 |
 | New endpoints are added without authorization. | A test enumerates all endpoints and fails if one other than health and login has no role policy. | 2 |
 | The skeleton uses very new tool versions (TypeScript 7, Vite 8); test and styling packages may not all accept them. | Add and verify the whole frontend toolchain in one increment before feature UI. | 3 |
 
@@ -87,8 +91,8 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 17 | Payments, balance and closing | 15 | pending |
 | 18 | Pet card history | 13, 15 | pending |
 | 19 | Pet owner read API | 13, 16, 17, 18 | pending |
-| 20 | Pet owner screens | 19 | pending |
-| 21 | Employee deactivation | 4, 9 | pending |
+| 20 | Employee deactivation | 4, 9 | pending |
+| 21 | Pet owner screens and release check | 19, 20 | pending |
 
 ## Increments
 
@@ -106,6 +110,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - Health check that includes the database.
 - The two test projects, added to the solution, with a shared Testcontainers fixture.
 - README: prerequisites (Docker), environment variables, run and test commands.
+- Local configuration: the developer copies `.env.example` to `.env` (already ignored by git). Docker Compose reads it, but `dotnet run` does not, so the README tells the developer to export it in the same shell first (`set -a; source .env; set +a`). Values containing spaces or semicolons, such as the connection string, are quoted in `.env.example`.
 
 **Not in this increment:** users and JWT (2), frontend tooling (3), domain entities.
 
@@ -116,7 +121,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Completion criteria:**
 - [ ] `dotnet build backend/VetClinic.slnx` succeeds.
 - [ ] `dotnet test backend/VetClinic.slnx` passes, including an integration test that gets 200 from `/api/health` against a migrated Testcontainers database and a test that an unhandled conflict error returns 409 as `application/problem+json`.
-- [ ] After `docker compose up -d` and `dotnet run --project backend/src/VetClinic.WebApi`, `curl http://localhost:5080/api/health` returns `Healthy`; with the database stopped it does not.
+- [ ] After copying `.env.example` to `.env`, filling in the values, and running `set -a; source .env; set +a`, `docker compose up -d` and `dotnet run --project backend/src/VetClinic.WebApi` as the README describes, `curl http://localhost:5080/api/health` returns `Healthy`; with the database stopped it does not.
 - [ ] `git grep` finds no password or key value in tracked files.
 
 ### Increment 2: Sign-in API, roles and seeded accounts
@@ -134,7 +139,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - Development seed: one administrator, one veterinarian (with employee records) and one pet owner user. Emails documented in the README, password from an environment variable.
 - A test that enumerates all mapped endpoints and fails if any except health and login has no role requirement (`/api/auth/me` allows all three roles).
 
-**Not in this increment:** sign-in screen (3), employee management (4), the deactivation action (21), the owner record for the seeded pet owner (5).
+**Not in this increment:** sign-in screen (3), employee management (4), the deactivation action (20), the owner record for the seeded pet owner (5).
 
 **Expected changes:** `Domain`, `Application`, `Infrastructure` (configuration, migration, seeder), `WebApi`, `backend/tests`, `.env.example`, `README.md`.
 
@@ -178,10 +183,10 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Goal:** An administrator lists, creates and edits employees and their login accounts.
 
 **In scope:**
-- API: list, get, create (with email and initial password), update. Specialization accepted only for veterinarians. Duplicate email returns 409. Administrator only, plus a staff-readable list of veterinarians (ID, name and active flag) for booking and filtering. Update does not change the role or the active flag. No delete endpoint.
+- API: list, get, create (with email and initial password), update. Specialization accepted only for veterinarians. Duplicate email returns 409. Administrator only, plus a staff-readable list of veterinarians (ID, name and active flag) for booking and filtering. Update changes full name and specialization only, not the login email, password, role or active flag (A17). No delete endpoint.
 - UI: employee list (showing who is active) and form.
 
-**Not in this increment:** deactivating employees (21); working hours and pay (out of scope).
+**Not in this increment:** deactivating employees (20); working hours and pay (out of scope).
 
 **Expected changes:** `Application`, `Infrastructure`, `WebApi`, `frontend/src/features/employees`, tests.
 
@@ -189,6 +194,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 
 **Completion criteria:**
 - [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: a created veterinarian can sign in; specialization on an administrator returns 400; duplicate email returns 409; veterinarian and pet owner get 403 on management endpoints.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update of a veterinarian's full name and specialization is returned by a following get; an update that gives an administrator a specialization returns 400; role, login email and active flag are unchanged after an update.
 - [ ] `npm --prefix frontend test` passes with a test of the employee form including a server validation error.
 - [ ] An administrator creates a veterinarian in the UI and it appears in the list.
 
@@ -214,6 +220,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 
 **Completion criteria:**
 - [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: a phone with spaces and dashes is stored as `+` and digits; a missing or invalid phone returns 400; a duplicate phone among active owners returns 409 and the same phone is allowed when the other owner has `deletedAt` set; search finds an owner by part of the name in another letter case and by phone; a veterinarian gets 403 on writes; a pet owner gets 403.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update of an owner's name, phone and email is returned by a following get; changing the phone to another active owner's phone returns 409; saving an owner with their own unchanged phone succeeds.
 - [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: after the administrator creates a login for an existing owner, that email and initial password sign in and `/api/auth/me` returns `PetOwner`; a duplicate email returns 409; a second login for the same owner returns 409; a veterinarian gets 403.
 - [ ] `npm --prefix frontend test` passes with tests of search, the owner form and the create-login form including a duplicate email error.
 - [ ] In the UI an administrator searches a phone, gets no match and creates the owner.
@@ -227,7 +234,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 
 **In scope:**
 - `Pet` (owner, name, species dog/cat/other, breed, sex, date of birth, coloring, chip number optional, `deletedAt`) with a migration. Partial unique index on chip number for active pets; indexes on chip number and pet name (`pg_trgm`).
-- API: search and list, get, create, update. Writes: administrator. Reads: staff.
+- API: search and list, get, create, update (a pet's owner cannot be changed, A18). Writes: administrator. Reads: staff.
 - UI: pets on the owner page, pet search, pet page with basic data, pet form. This completes user flow 1.
 
 **Not in this increment:** appointment history and vaccinations on the pet page (18), deletion (13).
@@ -238,6 +245,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 
 **Completion criteria:**
 - [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: duplicate chip number among active pets returns 409; two pets without chip numbers are allowed; a chip number of a pet with `deletedAt` set can be reused; search finds a pet by partial name ignoring case and by chip number; veterinarian writes and all pet owner calls return 403.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update of a pet's fields is returned by a following get; changing the chip number to another active pet's chip number returns 409; saving a pet with its own unchanged chip number succeeds.
 - [ ] `npm --prefix frontend test` passes with tests of pet search and the pet form.
 - [ ] In the UI an administrator adds a pet to an owner and finds it by part of its name.
 
@@ -261,7 +269,8 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 
 **Completion criteria:**
 - [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: duplicate code or SKU returns 409; a price with three decimals or below zero returns 400; a deactivated item is missing from the active-only list and still readable by ID; no `DELETE` route exists; veterinarian writes return 403.
-- [ ] `npm --prefix frontend test` passes with a test of a price list form and deactivation.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing, for both services and medications: an update is returned by a following get; changing the code or SKU to one already in use returns 409; saving an item with its own unchanged code or SKU succeeds; a reactivated item is back in the active-only list.
+- [ ] `npm --prefix frontend test` passes with a test of a price list form, deactivation and reactivation.
 
 ### Increment 8: Appointment state machine
 - **Status:** pending
@@ -309,6 +318,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 
 **Completion criteria:**
 - [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: overlap returns 409 for create and reschedule; a booking starting exactly when another ends succeeds; a `Cancelled` appointment does not block its slot; a past start returns 400; omitted duration gives 30 minutes; changing time, duration or veterinarian outside `Scheduled` returns 409; veterinarian writes return 403.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing, for create and for reschedule: a zero or negative duration returns 400; an assignee who is not a veterinarian returns 400. A reschedule that moves the start into the past returns 400. Each rejected reschedule leaves the appointment unchanged.
 - [ ] Tests set a veterinarian's active flag to false directly in the database and show that create and reschedule to that veterinarian return 409.
 - [ ] A test sends two parallel requests for the same slot: exactly one returns 201, the other 409, and one row exists.
 
@@ -337,6 +347,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [ ] Date range tests with the default zone show: appointments starting at 00:00 on `from` and 23:59 on `to` (Tashkent time) are returned; those at 23:59 the day before `from` and 00:00 the day after `to` are not; `from` equal to `to` returns that day.
 - [ ] A frontend test run with a browser time zone other than `Asia/Tashkent` shows and submits times in the clinic zone.
 - [ ] `npm --prefix frontend test` passes with tests that filters change the request, paging works and a 409 overlap message is shown on the booking form.
+- [ ] `npm --prefix frontend test` passes with tests of the reschedule form: it is filled with the current start, duration, veterinarian and complaint, submits the changed values, shows a 409 overlap message and is not offered for an appointment that is not `Scheduled`.
 - [ ] In the UI an administrator books an appointment and finds it by filtering on the pet.
 
 ### Increment 11: Transition API and audit log
@@ -397,8 +408,9 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **In scope:**
 - `DELETE` for pets and owners that sets `deletedAt`. Refused with 409 if any related appointment is not `Closed` or `Cancelled`. Deleting an owner also soft-deletes their pets in one transaction.
 - Deleted records are excluded from lists, search and pickers. Past appointments still show the pet and owner to staff.
+- Direct calls (A19): staff can still get a deleted owner or pet by ID, marked as deleted. Writes that target a deleted record or attach something to it return 409: updating or deleting it again, creating a login or a pet for a deleted owner, and booking a deleted pet.
 - A deleted owner's user account cannot sign in or use an existing token.
-- Deletion and booking lock the pet row.
+- Deletion and booking lock the pet row. Pet creation and owner deletion lock the owner row, so no active pet can end up under a deleted owner.
 - UI: delete actions with confirmation for administrators.
 
 **Not in this increment:** restoring records (out of scope), pet card history (18).
@@ -408,7 +420,8 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** consistent soft-delete filtering that appointment history queries bypass.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: deletion returns 409 for an owner or pet with an appointment in each non-terminal status; succeeds with only `Closed` and `Cancelled` ones; owner deletion sets `deletedAt` on all their pets; deleted records are missing from list and search; staff get 200 for their past appointments; booking a deleted pet is rejected; a deleted owner cannot sign in; a token issued to an owner before deletion returns 401; veterinarians get 403.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: deletion returns 409 for an owner or pet with an appointment in each non-terminal status; succeeds with only `Closed` and `Cancelled` ones; owner deletion sets `deletedAt` on all their pets; deleted records are missing from list and search; staff get 200 for their past appointments; booking a deleted pet returns 409; a deleted owner cannot sign in; a token issued to an owner before deletion returns 401; veterinarians get 403.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: staff get 200 for a deleted owner and a deleted pet by ID; updating or deleting a deleted owner or pet returns 409; creating a pet or a login for a deleted owner returns 409 and creates nothing.
 - [ ] `npm --prefix frontend test` passes with a test of the delete confirmation and the 409 message.
 
 ### Increment 14: Medical record fields
@@ -456,6 +469,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 
 **Completion criteria:**
 - [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: 1 x 150.00 and 2 x 25.50 give a total of 201.00; changing the price list afterwards leaves unit price and total unchanged; adding an inactive service or medication returns 409; quantity 0, -1 and 1.005 return 400; quantity 1.50 at 10.00 gives a line amount of 15.00; 0.50 x 0.25 gives 0.13; two such lines give a total of 0.26 (rounded per line, not on the sum); changes outside `InProgress` return 409 and by others than the assigned veterinarian 403; each change creates an audit entry with old and new values.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: a medication whose purchase and sale prices differ is added with the sale price as unit price; the performer of an added service and medication line item is the assigned veterinarian.
 - [ ] HTTP tests show T3 succeeds with a diagnosis and one line item (and writes its audit entry), and R2 returns 409 while a line item exists.
 - [ ] `npm --prefix frontend test` passes with a test of adding an item with a fractional quantity, removing it and showing the server total.
 
@@ -469,10 +483,11 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **In scope:**
 - `Prescription` (appointment, medication, dosage, frequency, course duration in days above zero) with a migration.
 - API: add, update, remove under the BR-6 check; inactive medications cannot be added (409).
+- Update changes dosage, frequency and course duration only. The medication cannot be changed; to switch, remove the prescription and add another (A20). A prescription whose medication was deactivated later can still be updated.
 - Guard facts include the prescription count (R2).
 - UI: prescription section on the appointment page.
 
-**Not in this increment:** billing of prescribed medications (A11), owner view (19, 20).
+**Not in this increment:** billing of prescribed medications (A11), owner view (19, 21).
 
 **Expected changes:** `Domain`, `Application`, `Infrastructure`, `WebApi`, `frontend/src/features/appointments`, tests.
 
@@ -480,6 +495,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 
 **Completion criteria:**
 - [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: add, update and remove work in `InProgress` for the assigned veterinarian; 409 in other statuses; 403 for others; inactive medication returns 409; R2 returns 409 while a prescription exists and succeeds after removal.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update request that names another, inactive medication leaves the prescription's medication unchanged; a prescription whose medication was deactivated after it was added can still have its dosage updated.
 - [ ] `npm --prefix frontend test` passes with a test of the prescription form.
 
 ### Increment 17: Payments, balance and closing
@@ -520,7 +536,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - API: pet history returning appointments (date, veterinarian, status, diagnosis), weight history from appointment weights, and vaccinations as line items whose service category is vaccination. Cancelled appointments contribute no weights or vaccinations. Works for a soft-deleted pet when requested by staff.
 - UI: history sections on the pet page with links to appointments; a deleted pet's card is reachable from its past appointment and marked as deleted.
 
-**Not in this increment:** owner access (19, 20), vaccination reminders (out of scope).
+**Not in this increment:** owner access (19, 21), vaccination reminders (out of scope).
 
 **Expected changes:** `Application`, `Infrastructure`, `WebApi`, `frontend/src/features/pets`, tests.
 
@@ -528,6 +544,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 
 **Completion criteria:**
 - [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: only vaccination-category line items are listed as vaccinations; weight history holds the recorded weights in date order; staff get the history of a soft-deleted pet.
+- [ ] A test records a weight in `InProgress`, rolls back with R2, cancels with T9 and shows that the weight is not in the pet's weight history.
 - [ ] `npm --prefix frontend test` passes with a test rendering the three history sections and the empty state.
 
 ### Increment 19: Pet owner read API
@@ -540,10 +557,11 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **In scope:**
 - Open these reads to `PetOwner`, always filtered by the owner linked to the user: own profile, pets, pet history, appointments (with prescriptions) and payments.
 - Another owner's record, a soft-deleted pet and a non-existent ID all return the same 404.
+- A pet owner cannot see a soft-deleted pet or its appointments, prescriptions and payments (A14): they are left out of the owner's lists, and requests for them by ID return 404. Staff still see them.
 - List endpoints return only own records, whatever filters are sent. Price lists, employees, audit log and all writes stay 403.
-- Seed data for a second owner with a pet so access limits can be observed.
+- Development seed data so access limits can be observed: a pet for the seeded pet owner with one past `Closed` appointment (assigned to the seeded veterinarian, with a diagnosis, a line item, a prescription and a matching payment), and a second owner with a pet. Seeding stays repeatable without duplicates.
 
-**Not in this increment:** UI (20), any owner write (out of scope).
+**Not in this increment:** UI (21), any owner write (out of scope).
 
 **Expected changes:** `Application`, `Infrastructure`, `WebApi`, tests.
 
@@ -552,30 +570,10 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Completion criteria:**
 - [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing for each owner-readable resource: own record 200; another owner's record 404 with the same problem body as a random ID.
 - [ ] Tests show that list filters naming another owner's pet return no records, and that every write endpoint returns 403 for a pet owner.
+- [ ] Tests soft-delete a pet with a `Closed` appointment, prescription and payment and show: its owner gets 404 for the pet, its history and the appointment by ID, and none of its appointments, prescriptions or payments appear in the owner's lists; an administrator still gets 200 for the appointment.
+- [ ] A test signs in as the seeded pet owner and gets the seeded pet and its appointment with its prescription and payment; starting the API twice does not duplicate them.
 
-### Increment 20: Pet owner screens
-- **Status:** pending
-- **Depends on:** 19
-- **Covers:** AC-1, AC-12
-
-**Goal:** A pet owner signs in and sees their profile, pets, history, appointments, prescriptions and payments, read-only.
-
-**In scope:**
-- Owner pages reusing the history and appointment view components, with no edit controls, and a not-found page for 404.
-- README brought up to date for the whole application.
-
-**Not in this increment:** online booking and self-registration (out of scope).
-
-**Expected changes:** `frontend/src/features/portal`, routing, `README.md`, tests.
-
-**Provides for later increments:** none.
-
-**Completion criteria:**
-- [ ] `npm --prefix frontend test` passes with tests showing owner pages have no edit controls and a 404 shows the not-found page.
-- [ ] In the UI the seeded pet owner sees only their own pets, and opening another owner's pet URL shows the not-found page.
-- [ ] On a fresh clone, following only the README, the backend and frontend build and all tests pass.
-
-### Increment 21: Employee deactivation
+### Increment 20: Employee deactivation
 - **Status:** pending
 - **Depends on:** 4, 9
 - **Covers:** BR-18, BR-20, AC-14
@@ -601,6 +599,28 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [ ] A test with two active administrators sends parallel requests deactivating each: at least one active administrator remains.
 - [ ] `npm --prefix frontend test` passes with a test of the confirmation and the 409 message.
 
+### Increment 21: Pet owner screens and release check
+- **Status:** pending
+- **Depends on:** 19, 20
+- **Covers:** AC-1, AC-12
+
+**Goal:** A pet owner signs in and sees their profile, pets, history, appointments, prescriptions and payments, read-only. The finished application passes the clean-checkout check.
+
+**In scope:**
+- Owner pages reusing the history and appointment view components, with no edit controls, and a not-found page for 404.
+- README brought up to date for the whole application, including how local environment variables are set.
+
+**Not in this increment:** online booking and self-registration (out of scope).
+
+**Expected changes:** `frontend/src/features/portal`, routing, `README.md`, tests.
+
+**Provides for later increments:** none.
+
+**Completion criteria:**
+- [ ] `npm --prefix frontend test` passes with tests showing owner pages have no edit controls and a 404 shows the not-found page.
+- [ ] In the UI the seeded pet owner sees their seeded pet and its appointment and does not see the second owner's pet, and opening the second owner's pet URL shows the not-found page.
+- [ ] On a fresh clone, following only the README (including creating `.env` from `.env.example` and exporting its variables), the backend and frontend build and all tests pass.
+
 ## Requirements coverage
 
 | Requirement | Increments |
@@ -622,10 +642,10 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | BR-15 | 13 |
 | BR-16 | 13 |
 | BR-17 | 7, 15, 16 |
-| BR-18 | 2, 4, 5, 6, 7, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 21 |
+| BR-18 | 2, 4, 5, 6, 7, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20 |
 | BR-19 | 19 |
-| BR-20 | 2, 9, 21 |
-| AC-1 | 1, 3, 20 |
+| BR-20 | 2, 9, 20 |
+| AC-1 | 1, 3, 21 |
 | AC-2 | 2, 3 |
 | AC-3 | 17 |
 | AC-4 | 8, 11, 15, 16, 17 |
@@ -636,9 +656,9 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | AC-9 | 9 |
 | AC-10 | 5, 6 |
 | AC-11 | 10 |
-| AC-12 | 19, 20 |
+| AC-12 | 19, 21 |
 | AC-13 | 13, 18 |
-| AC-14 | 2, 21 |
+| AC-14 | 2, 20 |
 | T1 | 8, 11, 12 |
 | T2 | 8, 11, 12 |
 | T3 | 8, 11, 12, 15 |
@@ -663,3 +683,12 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 2026-12-22 | Owner login is created for an existing owner, with duplicate email handling and criteria in increment 5; A1 updated | F3 |
 | 2026-12-22 | Added a test that a deleted owner's existing token returns 401 (increment 13) | F4 |
 | 2026-12-22 | Defined inclusive date range and clinic time zone in increment 10; added A16; UI time decision changed from browser local time to clinic time | F5 |
+| 2026-12-22 | Second review: added update criteria to increments 4 to 7 (with uniqueness conflicts for phone, chip number, code and SKU), a reactivation test to 7 and a reschedule form test to 10; added A17 and A18 | F1 (second review) |
+| 2026-12-22 | Added criteria for zero or negative duration, non-veterinarian assignee and rescheduling into the past in increment 9; A6 clarified | F2 (second review) |
+| 2026-12-22 | Added tests for medication sale price and performer (increment 15) and no weight from a cancelled appointment (increment 18) | F3 (second review) |
+| 2026-12-22 | Defined direct calls on deleted records, with 409 for writes and tests, in increment 13; added A19 | F4 (second review) |
+| 2026-12-22 | Prescription update cannot change the medication (increment 16); added A20 | F5 (second review) |
+| 2026-12-22 | Pet owners cannot see a deleted pet or its appointments, prescriptions and payments (A14, increment 19); decided by the user | F6 (second review) |
+| 2026-12-22 | Seeded a pet with a closed appointment for the seeded pet owner (increment 19); tightened the UI check | F7 (second review) |
+| 2026-12-22 | Documented how local environment variables reach the API and added the step to the run criterion (increment 1) and the clean-checkout check | F8 (second review) |
+| 2026-12-22 | Renumbered so the release check is last: employee deactivation 21 is now 20, pet owner screens 20 is now 21 and depends on 19 and 20. Increments 1 to 19 keep their numbers. Numbers in earlier rows are the old ones | F9 (second review) |
