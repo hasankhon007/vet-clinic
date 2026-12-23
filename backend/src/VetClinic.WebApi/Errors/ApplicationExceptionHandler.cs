@@ -12,6 +12,7 @@ public sealed class ApplicationExceptionHandler : IExceptionHandler
         {
             ValidationException validation => Results.ValidationProblem(
                 validation.Errors.ToDictionary(), detail: validation.Message),
+            AuthenticationFailedException => Results.Problem(statusCode: StatusCodes.Status401Unauthorized, detail: exception.Message),
             NotFoundException => Results.Problem(statusCode: StatusCodes.Status404NotFound, detail: exception.Message),
             ForbiddenException => Results.Problem(statusCode: StatusCodes.Status403Forbidden, detail: exception.Message),
             ConflictException => Results.Problem(statusCode: StatusCodes.Status409Conflict, detail: exception.Message),

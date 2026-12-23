@@ -2,7 +2,7 @@
 
 Web application for running a veterinary clinic: owners, pets, appointments, prescriptions and payments.
 
-Current state: backend foundation (database, error responses, test projects). No clinic features are implemented yet.
+Current state: the API signs users in and enforces their roles. No clinic features are implemented yet, and the UI has no sign-in screen.
 
 ## Stack
 
@@ -18,7 +18,7 @@ Current state: backend foundation (database, error responses, test projects). No
 
 ## Configuration
 
-Copy the example file and set your own database password in `.env`. The file is ignored by git.
+Copy the example file and set your own values in `.env`. The file is ignored by git.
 
 ```bash
 cp .env.example .env
@@ -28,6 +28,10 @@ cp .env.example .env
 |----------|---------|
 | `POSTGRES_PASSWORD` | Password of the local database. Used by Docker Compose. Use letters and digits only. |
 | `ConnectionStrings__Database` | Connection string of the API. Takes the password from `POSTGRES_PASSWORD`. |
+| `Jwt__SigningKey` | Key that signs the access tokens, at least 32 characters. Generate one with `openssl rand -hex 32`. |
+| `Seed__Password` | Password of the seeded development accounts, at least 8 characters. |
+
+The API does not start when a variable it needs is missing or too short. Put values that contain spaces or shell characters in quotes.
 
 Docker Compose reads `.env` by itself, but `dotnet run` does not. Export the variables in the shell that runs the API:
 
@@ -57,6 +61,32 @@ In Development the API applies database migrations at startup, so the database m
 `curl http://localhost:5080/api/health` returns `Healthy`, or `Unhealthy` (503) when the database cannot be reached. The page shows `API status: online` when the API, its database and the UI are running.
 
 Stop the database with `docker compose down`.
+
+## Development accounts
+
+In Development the API creates these accounts at startup if they do not exist. All use the password in `Seed__Password`.
+
+| Role | Email |
+|------|-------|
+| Administrator | `admin@vetclinic.local` |
+| Veterinarian | `vet@vetclinic.local` |
+| Pet owner | `owner@vetclinic.local` |
+
+Changing `Seed__Password` does not change accounts that already exist. To create them again, remove the data with `docker compose down -v`.
+
+## Sign in to the API
+
+```bash
+# Returns accessToken, valid for 8 hours. Uses the variables exported from .env.
+curl -s http://localhost:5080/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d "{\"email\":\"admin@vetclinic.local\",\"password\":\"$Seed__Password\"}"
+
+# The signed-in user. Put the token in TOKEN first.
+curl -s http://localhost:5080/api/auth/me -H "Authorization: Bearer $TOKEN"
+```
+
+Every endpoint except `/api/health` and `/api/auth/login` requires a token.
 
 ## Build and test
 

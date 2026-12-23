@@ -73,7 +73,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | # | Title | Depends on | Status |
 |---|-------|------------|--------|
 | 1 | Backend foundation: database, errors, test projects | none | completed |
-| 2 | Sign-in API, roles and seeded accounts | 1 | pending |
+| 2 | Sign-in API, roles and seeded accounts | 1 | completed |
 | 3 | Frontend foundation and sign-in screen | 2 | pending |
 | 4 | Employee management | 3 | pending |
 | 5 | Owner management and search | 3 | pending |
@@ -125,7 +125,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] `git grep` finds no password or key value in tracked files.
 
 ### Increment 2: Sign-in API, roles and seeded accounts
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 1
 - **Covers:** AC-2, AC-14, BR-18, BR-20
 
@@ -146,10 +146,10 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** current-user abstraction (user ID, role, employee ID), role policies, the employee active flag, the per-request account check, integration test helpers that sign in as each role.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: each of the three seeded accounts logs in and `/api/auth/me` returns its role; a wrong password returns 401; a request without a token returns 401; a test endpoint or policy check refuses a wrong role with 403.
-- [ ] The endpoint enumeration test passes.
-- [ ] A test signs in as an employee, sets the active flag to false directly in the database, and shows that the existing token returns 401 and a new sign-in returns 401.
-- [ ] Starting the API twice does not duplicate seed data.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: each of the three seeded accounts logs in and `/api/auth/me` returns its role; a wrong password returns 401; a request without a token returns 401; a test endpoint or policy check refuses a wrong role with 403.
+- [x] The endpoint enumeration test passes.
+- [x] A test signs in as an employee, sets the active flag to false directly in the database, and shows that the existing token returns 401 and a new sign-in returns 401.
+- [x] Starting the API twice does not duplicate seed data.
 
 ### Increment 3: Frontend foundation and sign-in screen
 - **Status:** pending

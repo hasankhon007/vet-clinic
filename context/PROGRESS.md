@@ -28,3 +28,36 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - Throw the `Application/Errors` types for 400, 403, 404 and 409; their messages are returned to the client as `detail`. `ValidationException` takes errors keyed by field name.
   - Integration tests take `ApiFixture` as a constructor argument. The database is shared by the whole run, so each test must create its own data.
   - `dotnet ef` commands need the variables from `.env` exported. On an empty database EF Core logs one failed `__EFMigrationsHistory` query at startup; this is expected.
+
+## Increment 2: Sign-in API, roles and seeded accounts
+
+- **Date:** 2026-12-23
+- **Result:** completed
+- **Built:**
+  - Domain: `Role`, `User`, `Employee` in `Domain/Users`. Tables `Users` (unique `Email`) and `Employees` (unique `UserId`, `IsActive` default true), migration `AddUsersAndEmployees`.
+  - Endpoints: `POST /api/auth/login` (`{ email, password }` to `{ accessToken, expiresAt }`), `GET /api/auth/me` (`{ id, email, role, employeeId }`, role as its name).
+  - Application `Auth`: `SignInHandler`, `GetCurrentUserHandler`, `UserAccount` (`MayBeUsed`), `ICurrentUser`, `IUserAccounts`, `IPasswordHashing`, `IAccessTokenIssuer`; `AuthenticationFailedException` (401).
+  - Infrastructure: JWT bearer setup, per-request `AccountCheck`, `DevelopmentSeeder`, `TimeProvider` registration.
+  - WebApi: `Policies` (`Administrator`, `Veterinarian`, `Staff`, `AnyRole`), fallback policy requiring authentication, `HttpCurrentUser`.
+  - New variables `Jwt__SigningKey` and `Seed__Password` in `.env.example` and the README.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 7 passed, Integration 51 passed, 0 failed, 0 skipped. Before the increment: Domain 1, Integration 12, all passed. `dotnet build backend/VetClinic.slnx --no-incremental`: 0 warnings, 0 errors.
+- **Criteria:**
+  - Sign-in and roles: `AuthTests.Seeded_account_signs_in_and_me_returns_its_role` (three roles), `Wrong_password_and_unknown_email_return_the_same_401`, `Request_without_a_token_returns_401_as_problem_details`, `RolePolicyTests.Role_policy_admits_only_its_roles` (403 cases, on test routes that use the application's policies).
+  - Enumeration: `EndpointAuthorizationTests` passes. With the role policy temporarily removed from `/api/auth/me` it failed.
+  - Deactivation: `AuthTests.Deactivated_employee_loses_the_issued_token_and_cannot_sign_in` (administrator and veterinarian). With the account check temporarily removed it failed.
+  - Seed: `StartupTests.Starting_again_does_not_duplicate_or_change_the_seeded_accounts`. Also on a copy of `git ls-files -co --exclude-standard` with a throwaway Compose project: the API was started twice, both times the three accounts signed in and the database held 3 users and 2 employees. The project and its volume were removed.
+- **Manual checks:** none
+- **Decisions and deviations:**
+  - Packages in Infrastructure: `Microsoft.AspNetCore.Authentication.JwtBearer` 10.0.16 (JWT validation and issuing), `Microsoft.Bcl.Cryptography` 10.0.16 (overrides the 10.0.2 that JwtBearer brings in, which has a known vulnerability, GHSA-jhxf-6qff-p2jg), and a framework reference to `Microsoft.AspNetCore.App` (for `PasswordHasher<T>`).
+  - Access tokens last 8 hours and carry only the user ID. Role and employee ID are read from the database on each request.
+  - A staff account without an active employee record cannot be used.
+  - Emails are stored trimmed and in lower case, so sign-in ignores letter case.
+  - Because of the fallback policy, an anonymous request to an unknown route now returns 401, not 404. `ProblemDetailsTests` now signs in before calling its test routes; its assertions are unchanged.
+  - Handlers are registered in `Program.cs`, so Application needs no dependency injection package.
+  - `ApiFixture` now starts the host when the run begins, so that parallel derived factories do not seed at the same time.
+  - Fix after review: sign-in with an unknown email now verifies the password against a dummy hash, so it costs the same as a wrong password (`AuthTests.Sign_in_with_an_unknown_email_still_verifies_the_password`; Integration now 52 passed).
+- **For later increments:**
+  - Every endpoint needs `.RequireAuthorization(Policies.X)`, or `EndpointAuthorizationTests` fails. Register new handlers in `Program.cs`.
+  - Increment 13 adds the deleted owner case to `UserAccount.MayBeUsed` and to the query in `Infrastructure/Persistence/UserAccounts.cs`.
+  - Test helpers on `ApiFixture`: `CreateClientAsync(role)`, `SignedInAsync(client, email)`, `CreateUserAsync(role)`, `SeededEmail(role)`, `Password`.
+  - A local `.env` created before this increment needs `Jwt__SigningKey` and `Seed__Password`, or the API and `dotnet ef` do not start (`dotnet ef` needs only the signing key and the connection string).

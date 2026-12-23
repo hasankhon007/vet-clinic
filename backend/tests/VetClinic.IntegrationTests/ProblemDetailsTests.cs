@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using VetClinic.Application.Errors;
+using VetClinic.Domain.Users;
 
 namespace VetClinic.IntegrationTests;
 
@@ -37,7 +38,7 @@ public class ProblemDetailsTests(ApiFixture api)
         await GetProblemAsync("/test/bad-request", HttpStatusCode.BadRequest);
     }
 
-    // No endpoint requires sign-in yet, so the bare status codes are produced by a test route.
+    // Test routes and unknown routes need a signed-in user, so these requests carry a token.
     [Theory]
     [InlineData("/test/status/401", HttpStatusCode.Unauthorized)]
     [InlineData("/test/status/403", HttpStatusCode.Forbidden)]
@@ -61,7 +62,7 @@ public class ProblemDetailsTests(ApiFixture api)
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var factory = api.Factory.WithWebHostBuilder(builder => builder
             .ConfigureServices(services => services.AddSingleton<IStartupFilter, FailingRoutes>()));
-        using var client = factory.CreateClient();
+        using var client = await api.SignedInAsync(factory.CreateClient(), ApiFixture.SeededEmail(Role.Administrator));
 
         var response = await client.GetAsync(path, cancellationToken);
 

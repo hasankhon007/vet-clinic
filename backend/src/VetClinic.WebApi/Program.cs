@@ -1,4 +1,7 @@
+using VetClinic.Application.Auth;
 using VetClinic.Infrastructure;
+using VetClinic.WebApi.Auth;
+using VetClinic.WebApi.Endpoints;
 using VetClinic.WebApi.Errors;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -6,6 +9,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApplicationExceptionHandler>();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddRolePolicies();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+builder.Services.AddScoped<SignInHandler>();
+builder.Services.AddScoped<GetCurrentUserHandler>();
 
 var app = builder.Build();
 
@@ -14,12 +22,17 @@ app.UseStatusCodePages(context => Results
     .Problem(statusCode: context.HttpContext.Response.StatusCode)
     .ExecuteAsync(context.HttpContext));
 app.UseExceptionHandler();
+// Added here, after the error handling, so that 401 and 403 also get a problem details body.
+app.UseAuthentication();
+app.UseAuthorization();
 
-app.MapHealthChecks("/api/health");
+app.MapHealthChecks("/api/health").AllowAnonymous();
+app.MapAuthEndpoints();
 
 if (app.Environment.IsDevelopment())
 {
     await app.Services.MigrateDatabaseAsync();
+    await app.Services.SeedDevelopmentDataAsync();
 }
 
 app.Run();
