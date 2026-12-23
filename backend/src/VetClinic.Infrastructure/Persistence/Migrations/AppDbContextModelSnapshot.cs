@@ -22,6 +22,46 @@ namespace VetClinic.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("VetClinic.Domain.Owners.Owner", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid?>("UserId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "Phone" }, "IX_Owners_Phone");
+
+                    b.HasIndex(new[] { "Phone" }, "IX_Owners_Phone_Active")
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
+                    b.ToTable("Owners");
+                });
+
             modelBuilder.Entity("VetClinic.Domain.Users.Employee", b =>
                 {
                     b.Property<Guid>("Id")
@@ -82,6 +122,14 @@ namespace VetClinic.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("VetClinic.Domain.Owners.Owner", b =>
+                {
+                    b.HasOne("VetClinic.Domain.Users.User", null)
+                        .WithOne()
+                        .HasForeignKey("VetClinic.Domain.Owners.Owner", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("VetClinic.Domain.Users.Employee", b =>

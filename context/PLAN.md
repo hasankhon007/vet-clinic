@@ -76,7 +76,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 2 | Sign-in API, roles and seeded accounts | 1 | completed |
 | 3 | Frontend foundation and sign-in screen | 2 | completed |
 | 4 | Employee management | 3 | completed |
-| 5 | Owner management and search | 3 | pending |
+| 5 | Owner management and search | 3 | completed |
 | 6 | Pet management and search | 5 | pending |
 | 7 | Price list: services and medications | 3 | pending |
 | 8 | Appointment state machine | 1 | pending |
@@ -199,7 +199,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] An administrator creates a veterinarian in the UI and it appears in the list.
 
 ### Increment 5: Owner management and search
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 3
 - **Covers:** BR-13, BR-18, AC-10
 
@@ -219,11 +219,11 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `Owner` entity and endpoints, soft-delete column.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: a phone with spaces and dashes is stored as `+` and digits; a missing or invalid phone returns 400; a duplicate phone among active owners returns 409 and the same phone is allowed when the other owner has `deletedAt` set; search finds an owner by part of the name in another letter case and by phone; a veterinarian gets 403 on writes; a pet owner gets 403.
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update of an owner's name, phone and email is returned by a following get; changing the phone to another active owner's phone returns 409; saving an owner with their own unchanged phone succeeds.
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: after the administrator creates a login for an existing owner, that email and initial password sign in and `/api/auth/me` returns `PetOwner`; a duplicate email returns 409; a second login for the same owner returns 409; a veterinarian gets 403.
-- [ ] `npm --prefix frontend test` passes with tests of search, the owner form and the create-login form including a duplicate email error.
-- [ ] In the UI an administrator searches a phone, gets no match and creates the owner.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: a phone with spaces and dashes is stored as `+` and digits; a missing or invalid phone returns 400; a duplicate phone among active owners returns 409 and the same phone is allowed when the other owner has `deletedAt` set; search finds an owner by part of the name in another letter case and by phone; a veterinarian gets 403 on writes; a pet owner gets 403.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update of an owner's name, phone and email is returned by a following get; changing the phone to another active owner's phone returns 409; saving an owner with their own unchanged phone succeeds.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: after the administrator creates a login for an existing owner, that email and initial password sign in and `/api/auth/me` returns `PetOwner`; a duplicate email returns 409; a second login for the same owner returns 409; a veterinarian gets 403.
+- [x] `npm --prefix frontend test` passes with tests of search, the owner form and the create-login form including a duplicate email error.
+- [x] In the UI an administrator searches a phone, gets no match and creates the owner.
 
 ### Increment 6: Pet management and search
 - **Status:** pending

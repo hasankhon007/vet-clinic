@@ -2,7 +2,7 @@
 
 Web application for running a veterinary clinic: owners, pets, appointments, prescriptions and payments.
 
-Current state: users sign in through the UI and see the navigation of their role, and the API enforces the roles. An administrator manages employees and their login accounts. The pages of the other clinic features are placeholders.
+Current state: users sign in through the UI and see the navigation of their role, and the API enforces the roles. An administrator manages employees and their login accounts, and manages owners, including their logins. Veterinarians find and read owners. The pages of the other clinic features are placeholders.
 
 ## Stack
 
@@ -64,7 +64,7 @@ Stop the database with `docker compose down`.
 
 ## Development accounts
 
-In Development the API creates these accounts at startup if they do not exist. All use the password in `Seed__Password`.
+In Development the API creates these accounts at startup if they do not exist. All use the password in `Seed__Password`. The pet owner account is linked to an owner record, `Seeded Pet Owner` with the phone `+998900000001`.
 
 | Role | Email |
 |------|-------|

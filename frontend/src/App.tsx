@@ -11,10 +11,15 @@ import { HomePage } from './features/layout/HomePage'
 import { NotFoundPage } from './features/layout/NotFoundPage'
 import { pages } from './features/layout/pages'
 import { PlaceholderPage } from './features/layout/PlaceholderPage'
+import { EditOwnerPage } from './features/owners/EditOwnerPage'
+import { NewOwnerPage } from './features/owners/NewOwnerPage'
+import { OwnerDetailPage } from './features/owners/OwnerDetailPage'
+import { OwnerListPage } from './features/owners/OwnerListPage'
 import { getToken, subscribeToSession } from './shared/api/session'
 
 // The pages that are built. The others show a placeholder.
 const pageElements: Record<string, ReactNode> = {
+  '/owners': <OwnerListPage />,
   '/employees': <EmployeeListPage />,
 }
 
@@ -61,6 +66,30 @@ export default function App() {
           element={
             <RequireRole roles={['Administrator']}>
               <EditEmployeePage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/owners/new"
+          element={
+            <RequireRole roles={['Administrator']}>
+              <NewOwnerPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/owners/:id"
+          element={
+            <RequireRole roles={['Administrator', 'Veterinarian']}>
+              <OwnerDetailPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/owners/:id/edit"
+          element={
+            <RequireRole roles={['Administrator']}>
+              <EditOwnerPage />
             </RequireRole>
           }
         />

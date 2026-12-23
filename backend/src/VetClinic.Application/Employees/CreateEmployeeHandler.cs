@@ -1,4 +1,3 @@
-using System.Net.Mail;
 using VetClinic.Application.Auth;
 using VetClinic.Application.Errors;
 using VetClinic.Domain.Users;
@@ -8,8 +7,6 @@ namespace VetClinic.Application.Employees;
 /// <summary>Creates an employee together with the account they sign in with (A1).</summary>
 public sealed class CreateEmployeeHandler(IEmployeeStore employees, IPasswordHashing passwords)
 {
-    private const int MinimumPasswordLength = 8;
-
     public async Task<EmployeeDetails> HandleAsync(NewEmployee input, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
@@ -29,19 +26,8 @@ public sealed class CreateEmployeeHandler(IEmployeeStore employees, IPasswordHas
         EmployeeInput.CheckSpecialization(input.Specialization, role, errors);
 
         var email = User.NormalizeEmail(input.Email ?? string.Empty);
-        if (email.Length == 0)
-        {
-            errors["email"] = ["Email is required."];
-        }
-        else if (email.Length > User.MaxEmailLength || !IsEmailAddress(email))
-        {
-            errors["email"] = ["Enter a valid email address."];
-        }
-
-        if (string.IsNullOrWhiteSpace(input.Password) || input.Password.Length < MinimumPasswordLength)
-        {
-            errors["password"] = [$"Password must have at least {MinimumPasswordLength} characters."];
-        }
+        AccountInput.CheckEmail(email, errors);
+        AccountInput.CheckPassword(input.Password, errors);
 
         if (errors.Count > 0)
         {
@@ -61,8 +47,4 @@ public sealed class CreateEmployeeHandler(IEmployeeStore employees, IPasswordHas
         return new EmployeeDetails(
             employee.Id, employee.FullName, employee.Role, employee.Specialization, user.Email, employee.IsActive);
     }
-
-    // MailAddress also accepts forms such as "Name <a@b>", so the whole text must be the address.
-    private static bool IsEmailAddress(string email) =>
-        MailAddress.TryCreate(email, out var parsed) && parsed.Address == email;
 }

@@ -116,3 +116,33 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - Increment 5 creates owner logins: the email and password checks are in `CreateEmployeeHandler` and can be moved where both use them. `EmployeeStore.AddAsync` shows how the unique email index becomes a 409.
   - Booking screens (10) should offer only veterinarians with `isActive` true.
   - A new built page goes into `pageElements` in `App.tsx`. `SelectField` is available for choices.
+
+## Increment 5: Owner management and search
+
+- **Date:** 2026-12-23
+- **Result:** completed
+- **Built:**
+  - Domain: `Owners/Owner` (`Update`, `LinkLogin`, `DeletedAt`) and `Owners/PhoneNumber.TryNormalize` (A7). Table `Owners`, migration `AddOwners`: indexes `IX_Owners_Phone`, `IX_Owners_Phone_Active` (unique where `DeletedAt` is null) and `IX_Owners_UserId` (unique). `UserId` is a concurrency token, so simultaneous requests cannot give one owner two accounts.
+  - Endpoints: `GET /api/owners?search=` and `GET /api/owners/{id}` for staff; `POST /api/owners` (201), `PUT /api/owners/{id}` (`{ fullName, phone, email }`) and `POST /api/owners/{id}/login` (`{ email, password }`, 200) for administrators. Responses: `{ id, fullName, phone, email, loginEmail }`.
+  - Application `Owners` (one handler per use case, `IOwnerStore`), `Infrastructure/Persistence/OwnerStore`. The email and password checks moved to `Application/Auth/AccountInput`, used by employees and owners.
+  - The seeder adds `Seeded Pet Owner` (`+998900000001`), linked to the seeded pet owner account, also to a database that already has that account.
+  - UI: `features/owners` with search (`/owners?search=`), detail with the create-login form (`/owners/:id`), new (`/owners/new`) and edit (`/owners/:id/edit`). README updated.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 33 passed, Integration 128 passed, 0 failed, 0 skipped (before: 10 and 90). `npm --prefix frontend test`: 40 passed, 0 failed, 0 skipped (before: 27). `dotnet build --no-incremental`: 0 warnings, 0 errors. Frontend lint and build succeeded.
+- **Criteria:**
+  - Phone, uniqueness, search and refusals: in `OwnerApiTests`, `Phone_with_spaces_and_dashes_is_stored_as_plus_and_digits`, `Missing_or_invalid_field_returns_400_naming_it_on_create_and_update`, `Phone_of_another_active_owner_returns_409_and_creates_nothing`, `Phone_of_a_deleted_owner_can_be_used_again` (`DeletedAt` set directly), `Search_finds_an_owner_by_part_of_the_name_in_another_letter_case_and_by_phone`, `Only_an_administrator_may_change_owners_and_create_logins`, `Owners_are_read_by_staff_only`.
+  - Update: `Updated_name_phone_and_email_are_returned_by_a_following_get`, `Changing_the_phone_to_another_active_owners_phone_returns_409_and_changes_nothing`, `Saving_an_owner_with_their_own_unchanged_phone_succeeds`.
+  - Login: `Created_login_signs_in_as_a_pet_owner`, `Login_with_an_email_of_any_account_returns_409_and_creates_nothing`, `Second_login_for_an_owner_returns_409_and_creates_nothing`, `Only_an_administrator_may_change_owners_and_create_logins` (veterinarian 403). `Simultaneous_logins_for_one_owner_create_one_account` failed with the concurrency token temporarily removed.
+  - Frontend tests: `owners.test.tsx`, groups `owner search`, `owner form` and `create-login form` (`shows that the email is already used`).
+  - UI search and creation: `owners.test.tsx`, `says that a phone has no match, and creates the owner`, and a successful build. With a throwaway database, the search and create requests were also sent through the Vite proxy to the running API (empty result, 201, then found; veterinarian create 403). Not tried in a browser.
+- **Manual checks:** sign in at `http://localhost:5173` as `admin@vetclinic.local`, open Owners, search a new phone number such as `+998 90 111 22 33`, see that nothing matches, and create the owner; edit them; create their login, sign out and sign in with it. As `vet@vetclinic.local`, open Owners and an owner and check that nothing can be changed.
+- **Decisions and deviations:**
+  - One search field serves name and phone. A phone matches only as a whole number with its leading `+` (A7, A8); spaces, dashes and brackets in the search are ignored.
+  - The owner's contact email is separate from the login email, is not unique and keeps its letter case.
+  - Full name allows up to 200 characters, as for employees. The initial password needs at least 8 characters.
+  - The owner list is not paginated, as neither `TASK.md` nor the plan asks for it.
+  - If an owner entered by hand already has the seeded phone number, the seeder adds no record.
+- **For later increments:**
+  - Nothing sets `DeletedAt` yet. Increment 13 must add the rest: leave deleted owners out of search (`OwnerStore.SearchAsync`), mark them in the response of get, answer 409 to update and create-login on them, and block their sign-in.
+  - `OwnerStore.SaveChangesAsync` turns a concurrent change of `UserId` and a duplicate active phone into 409.
+  - Increment 6 adds pets to `OwnerDetailPage`; `LoadedOwner` handles its loading and error states.
+  - `ILike` searches need the pattern characters escaped, as `OwnerStore.EscapeLike` does.

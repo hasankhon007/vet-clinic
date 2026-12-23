@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using VetClinic.Domain.Users;
 using VetClinic.Infrastructure.Persistence;
 
@@ -23,6 +24,46 @@ public class StartupTests(ApiFixture api)
         Assert.Equal(3, after.Users.Count);
         Assert.Equal(2, after.Employees);
         Assert.Equal(before.Users, after.Users);
+        Assert.Equal(1, await SeededOwnersAsync(cancellationToken));
+    }
+
+    // A database from before owners existed has the account without the owner record.
+    [Fact]
+    public async Task Starting_adds_the_owner_record_that_the_seeded_pet_owner_lacks()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        // A database of its own, so that other tests never see the seeded owner missing.
+        var connectionString = new NpgsqlConnectionStringBuilder(api.ConnectionString)
+        {
+            Database = $"seed_{Guid.NewGuid():N}",
+        }.ConnectionString;
+        await using var factory = api.Factory.WithWebHostBuilder(builder => builder
+            .UseSetting("ConnectionStrings:Database", connectionString));
+        using (factory.CreateClient())
+        {
+        }
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await dbContext.Owners.ExecuteDeleteAsync(cancellationToken);
+
+        await using var restarted = api.Factory.WithWebHostBuilder(builder => builder
+            .UseSetting("ConnectionStrings:Database", connectionString));
+        using var client = restarted.CreateClient();
+
+        var owner = await dbContext.Owners.AsNoTracking().SingleAsync(cancellationToken);
+        var account = await dbContext.Users.SingleAsync(user => user.Role == Role.PetOwner, cancellationToken);
+        Assert.Equal(account.Id, owner.UserId);
+    }
+
+    private async Task<int> SeededOwnersAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = api.Factory.Services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var email = ApiFixture.SeededEmail(Role.PetOwner);
+
+        return await dbContext.Owners.CountAsync(
+            owner => dbContext.Users.Any(user => user.Id == owner.UserId && user.Email == email), cancellationToken);
     }
 
     [Theory]

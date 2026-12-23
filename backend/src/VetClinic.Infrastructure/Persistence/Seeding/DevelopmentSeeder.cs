@@ -1,14 +1,16 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using VetClinic.Application.Auth;
+using VetClinic.Domain.Owners;
 using VetClinic.Domain.Users;
 
 namespace VetClinic.Infrastructure.Persistence.Seeding;
 
-/// <summary>Creates the development accounts that are missing. Existing accounts are not changed.</summary>
+/// <summary>Creates the development data that is missing. Existing data is not changed.</summary>
 internal sealed class DevelopmentSeeder(AppDbContext dbContext, IPasswordHashing passwords, IConfiguration configuration)
 {
     private const int MinimumPasswordLength = 8;
+    private const string PetOwnerPhone = "+998900000001";
 
     public async Task SeedAsync(CancellationToken cancellationToken)
     {
@@ -32,6 +34,7 @@ internal sealed class DevelopmentSeeder(AppDbContext dbContext, IPasswordHashing
         await CreateUserAsync(DevelopmentAccounts.PetOwnerEmail, Role.PetOwner);
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await SeedPetOwnerRecordAsync(cancellationToken);
 
         async Task<User?> CreateUserAsync(string email, Role role)
         {
@@ -44,5 +47,25 @@ internal sealed class DevelopmentSeeder(AppDbContext dbContext, IPasswordHashing
             dbContext.Users.Add(user);
             return user;
         }
+    }
+
+    // Looks for the record rather than the account, because a database may have the account without it.
+    private async Task SeedPetOwnerRecordAsync(CancellationToken cancellationToken)
+    {
+        var user = await dbContext.Users.SingleAsync(
+            user => user.Email == DevelopmentAccounts.PetOwnerEmail, cancellationToken);
+
+        // An owner entered by hand with the seeded number is left alone.
+        if (await dbContext.Owners.AnyAsync(
+            owner => owner.UserId == user.Id || (owner.Phone == PetOwnerPhone && owner.DeletedAt == null),
+            cancellationToken))
+        {
+            return;
+        }
+
+        var petOwner = new Owner("Seeded Pet Owner", PetOwnerPhone, user.Email);
+        petOwner.LinkLogin(user);
+        dbContext.Owners.Add(petOwner);
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 }
