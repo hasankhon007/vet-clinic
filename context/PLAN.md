@@ -6,7 +6,7 @@ Created: 2026-12-22. Last revised: 2026-12-22.
 The finished plan delivers a web application for one clinic: role-based sign-in, owners, pets, employees and a price list, appointment booking with a controlled lifecycle and audit log, medical records, prescriptions, payments, pet history and a read-only view for pet owners. It consists of 21 increments, mostly vertical slices (API, UI and tests together), split into API and UI increments where one would be too large.
 
 ## Current state
-- `backend/VetClinic.slnx` with four projects (`Domain`, `Application`, `Infrastructure`, `WebApi`) targeting .NET 10, with references already set up. `backend/global.json` pins SDK 10.0.100 (`latestFeature`).
+- `backend/VetClinic.slnx` with four projects (`Domain`, `Application`, `Infrastructure`, `WebApi`) targeting .NET 10, with references already set up. `global.json` pins SDK 10.0.100 (`latestFeature`).
 - `WebApi/Program.cs` only maps a health check at `/api/health`. The API runs on `http://localhost:5080`. The other three projects contain no source files.
 - `frontend` has React 19, TypeScript, Vite 8 and oxlint. `App.tsx` shows the API status. `vite.config.ts` proxies `/api`.
 - There are no test projects, no frontend test runner, no Tailwind, no TanStack Query, no database, no Docker Compose file and no authentication.
