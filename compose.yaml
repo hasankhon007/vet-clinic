@@ -1,0 +1,22 @@
+name: vet-clinic
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: vetclinic
+      POSTGRES_USER: vetclinic
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env, see .env.example}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, so the temporary server used during initialisation does not count as ready.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "vetclinic", "-d", "vetclinic"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  db-data:

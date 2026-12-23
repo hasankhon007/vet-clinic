@@ -72,7 +72,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 
 | # | Title | Depends on | Status |
 |---|-------|------------|--------|
-| 1 | Backend foundation: database, errors, test projects | none | pending |
+| 1 | Backend foundation: database, errors, test projects | none | completed |
 | 2 | Sign-in API, roles and seeded accounts | 1 | pending |
 | 3 | Frontend foundation and sign-in screen | 2 | pending |
 | 4 | Employee management | 3 | pending |
@@ -97,7 +97,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 ## Increments
 
 ### Increment 1: Backend foundation: database, errors, test projects
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** none
 - **Covers:** AC-1 (setup)
 
@@ -119,10 +119,10 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `AppDbContext`, error types and their HTTP mapping, integration test fixture (API client on a real database).
 
 **Completion criteria:**
-- [ ] `dotnet build backend/VetClinic.slnx` succeeds.
-- [ ] `dotnet test backend/VetClinic.slnx` passes, including an integration test that gets 200 from `/api/health` against a migrated Testcontainers database and a test that an unhandled conflict error returns 409 as `application/problem+json`.
-- [ ] After copying `.env.example` to `.env`, filling in the values, and running `set -a; source .env; set +a`, `docker compose up -d` and `dotnet run --project backend/src/VetClinic.WebApi` as the README describes, `curl http://localhost:5080/api/health` returns `Healthy`; with the database stopped it does not.
-- [ ] `git grep` finds no password or key value in tracked files.
+- [x] `dotnet build backend/VetClinic.slnx` succeeds.
+- [x] `dotnet test backend/VetClinic.slnx` passes, including an integration test that gets 200 from `/api/health` against a migrated Testcontainers database and a test that an unhandled conflict error returns 409 as `application/problem+json`.
+- [x] After copying `.env.example` to `.env`, filling in the values, and running `set -a; source .env; set +a`, `docker compose up -d` and `dotnet run --project backend/src/VetClinic.WebApi` as the README describes, `curl http://localhost:5080/api/health` returns `Healthy`; with the database stopped it does not.
+- [x] `git grep` finds no password or key value in tracked files.
 
 ### Increment 2: Sign-in API, roles and seeded accounts
 - **Status:** pending

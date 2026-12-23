@@ -5,4 +5,8 @@
     <Project Path="src/VetClinic.Infrastructure/VetClinic.Infrastructure.csproj" />
     <Project Path="src/VetClinic.WebApi/VetClinic.WebApi.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VetClinic.Domain.Tests/VetClinic.Domain.Tests.csproj" />
+    <Project Path="tests/VetClinic.IntegrationTests/VetClinic.IntegrationTests.csproj" />
+  </Folder>
 </Solution>
