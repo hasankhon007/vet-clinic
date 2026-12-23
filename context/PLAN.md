@@ -325,7 +325,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 ### Increment 10: Appointments table and booking screens
 - **Status:** pending
 - **Depends on:** 9
-- **Covers:** AC-11, BR-5, BR-18
+- **Covers:** AC-11, BR-5, BR-18, BR-21
 
 **Goal:** Staff browse appointments with filters, and an administrator books and reschedules in the UI.
 
@@ -333,6 +333,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - API: `GET /api/appointments` filtered by status, date range, veterinarian and pet, combined, sorted by start time and paginated (page, page size with a maximum, total count).
 - Date range (A16): the API takes `from` and `to` as calendar dates (`yyyy-MM-dd`), both inclusive, and matches start times from 00:00 on `from` up to, but not including, 00:00 on the day after `to`, in the clinic time zone, converted to UTC. `from` after `to` returns 400.
 - Clinic time zone setting (`Clinic__TimeZone`, default `Asia/Tashkent`), returned by `/api/auth/me`. A shared frontend formatter shows and reads all times in that zone.
+- Pet date of birth (BR-21): creating or updating a pet with a date of birth later than today in the clinic time zone returns 400.
 - UI: appointments table with the four filters and paging; booking form (pet search, active veterinarians only, start, duration defaulting to 30, complaint); reschedule form for `Scheduled`; a basic read-only appointment page.
 - Veterinarians see the table and page without booking controls.
 
@@ -349,6 +350,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [ ] `npm --prefix frontend test` passes with tests that filters change the request, paging works and a 409 overlap message is shown on the booking form.
 - [ ] `npm --prefix frontend test` passes with tests of the reschedule form: it is filled with the current start, duration, veterinarian and complaint, submits the changed values, shows a 409 overlap message and is not offered for an appointment that is not `Scheduled`.
 - [ ] In the UI an administrator books an appointment and finds it by filtering on the pet.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: creating or updating a pet with a future date of birth returns 400; today's date in the clinic time zone is accepted.
 
 ### Increment 11: Transition API and audit log
 - **Status:** pending
@@ -645,6 +647,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | BR-18 | 2, 4, 5, 6, 7, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20 |
 | BR-19 | 19 |
 | BR-20 | 2, 9, 20 |
+| BR-21 | 10 |
 | AC-1 | 1, 3, 21 |
 | AC-2 | 2, 3 |
 | AC-3 | 17 |
@@ -692,3 +695,4 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 2026-12-22 | Seeded a pet with a closed appointment for the seeded pet owner (increment 19); tightened the UI check | F7 (second review) |
 | 2026-12-22 | Documented how local environment variables reach the API and added the step to the run criterion (increment 1) and the clean-checkout check | F8 (second review) |
 | 2026-12-22 | Renumbered so the release check is last: employee deactivation 21 is now 20, pet owner screens 20 is now 21 and depends on 19 and 20. Increments 1 to 19 keep their numbers. Numbers in earlier rows are the old ones | F9 (second review) |
+| 2026-12-23 | Added BR-21 (pet date of birth not later than today in the clinic time zone) to increment 10, with a completion criterion and coverage row | New requirement from the user |

@@ -111,6 +111,7 @@ Any transition not in this table is rejected. `Closed` and `Cancelled` are termi
 - **BR-15** Owners and pets are soft-deleted. Their past appointments stay readable by staff.
 - **BR-16** An owner or pet with an appointment that is not `Closed` or `Cancelled` cannot be deleted. Deleting an owner also soft-deletes their pets.
 - **BR-17** Services and medications are deactivated, not deleted. Inactive ones cannot be added to appointments.
+- **BR-21** A pet's date of birth cannot be later than today in the clinic time zone.
 
 **Access**
 
