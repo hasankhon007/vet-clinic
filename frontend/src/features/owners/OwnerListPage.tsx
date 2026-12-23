@@ -1,9 +1,8 @@
-import { useState, type SubmitEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Button } from '../../shared/ui/Button'
 import { ErrorMessage } from '../../shared/ui/ErrorMessage'
 import { LoadingState } from '../../shared/ui/LoadingState'
-import { TextField } from '../../shared/ui/TextField'
+import { SearchForm } from '../../shared/ui/SearchForm'
 import { useCurrentUser } from '../auth/api'
 import { useOwnerSearch } from './api'
 
@@ -27,6 +26,7 @@ export function OwnerListPage() {
 
       <SearchForm
         key={search}
+        label="Name, or full phone number with +"
         search={search}
         onSearch={(text) => {
           if (text === search) {
@@ -74,26 +74,5 @@ export function OwnerListPage() {
         </div>
       )}
     </>
-  )
-}
-
-function SearchForm({ search, onSearch }: { search: string; onSearch: (text: string) => void }) {
-  const [text, setText] = useState(search)
-
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    onSearch(text.trim())
-  }
-
-  return (
-    <form role="search" onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-4">
-      <TextField
-        label="Name, or full phone number with +"
-        type="search"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-      />
-      <Button type="submit">Search</Button>
-    </form>
   )
 }

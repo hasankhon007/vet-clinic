@@ -1,0 +1,66 @@
+using VetClinic.Application.Pets;
+using VetClinic.WebApi.Auth;
+
+namespace VetClinic.WebApi.Endpoints;
+
+public static class PetEndpoints
+{
+    public static IEndpointRouteBuilder MapPetEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var reads = endpoints.MapGroup("/api/pets").RequireAuthorization(Policies.Staff);
+        var writes = endpoints.MapGroup("/api/pets").RequireAuthorization(Policies.Administrator);
+
+        reads.MapGet("/", async (
+            string? search, Guid? ownerId, SearchPetsHandler handler, CancellationToken cancellationToken) =>
+        {
+            var list = await handler.HandleAsync(search, ownerId, cancellationToken);
+            return TypedResults.Ok(list.Select(ToResponse).ToList());
+        });
+
+        reads.MapGet("/{id:guid}", async (Guid id, GetPetHandler handler, CancellationToken cancellationToken) =>
+            TypedResults.Ok(ToResponse(await handler.HandleAsync(id, cancellationToken))));
+
+        writes.MapPost("/", async (
+            CreatePetRequest request, CreatePetHandler handler, CancellationToken cancellationToken) =>
+        {
+            var fields = new PetFields(
+                request.Name,
+                request.Species,
+                request.Breed,
+                request.Sex,
+                request.DateOfBirth,
+                request.Coloring,
+                request.ChipNumber);
+            var pet = await handler.HandleAsync(request.OwnerId, fields, cancellationToken);
+            return TypedResults.Created($"/api/pets/{pet.Id}", ToResponse(pet));
+        });
+
+        writes.MapPut("/{id:guid}", async (
+            Guid id, UpdatePetRequest request, UpdatePetHandler handler, CancellationToken cancellationToken) =>
+        {
+            var fields = new PetFields(
+                request.Name,
+                request.Species,
+                request.Breed,
+                request.Sex,
+                request.DateOfBirth,
+                request.Coloring,
+                request.ChipNumber);
+            return TypedResults.Ok(ToResponse(await handler.HandleAsync(id, fields, cancellationToken)));
+        });
+
+        return endpoints;
+    }
+
+    private static PetResponse ToResponse(PetDetails pet) => new(
+        pet.Id,
+        pet.OwnerId,
+        pet.OwnerName,
+        pet.Name,
+        pet.Species.ToString(),
+        pet.Breed,
+        pet.Sex.ToString(),
+        pet.DateOfBirth,
+        pet.Coloring,
+        pet.ChipNumber);
+}

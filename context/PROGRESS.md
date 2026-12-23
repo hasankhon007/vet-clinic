@@ -146,3 +146,32 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - `OwnerStore.SaveChangesAsync` turns a concurrent change of `UserId` and a duplicate active phone into 409.
   - Increment 6 adds pets to `OwnerDetailPage`; `LoadedOwner` handles its loading and error states.
   - `ILike` searches need the pattern characters escaped, as `OwnerStore.EscapeLike` does.
+
+## Increment 6: Pet management and search
+
+- **Date:** 2026-12-23
+- **Result:** completed
+- **Built:**
+  - Domain: `Pets/Pet` (`Update` has no owner, A18; `DeletedAt`), `Species` (Dog, Cat, Other), `Sex` (Male, Female, Unknown) and `ChipNumber.Normalize`. Table `Pets`, migration `AddPets`: extension `pg_trgm`, indexes `IX_Pets_ChipNumber`, `IX_Pets_ChipNumber_Active` (unique where `DeletedAt` is null), `IX_Pets_Name` (GIN trigram) and `IX_Pets_OwnerId`.
+  - Endpoints: `GET /api/pets?search=&ownerId=` and `GET /api/pets/{id}` for staff; `POST /api/pets` (`{ ownerId, name, species, breed, sex, dateOfBirth, coloring, chipNumber }`, 201) and `PUT /api/pets/{id}` (the same without `ownerId`) for administrators. Responses add `id` and `ownerName`.
+  - Application `Pets` (one handler per use case, `IPetStore`), `Infrastructure/Persistence/PetStore`. `LikePattern` now holds the `ILIKE` escaping used by owners and pets.
+  - UI: `features/pets` with search (`/pets?search=`), pet page (`/pets/:id`), new (`/owners/:id/pets/new`) and edit (`/pets/:id/edit`) forms, and the pet list on the owner page. `shared/ui/SearchForm` moved out of the owner list. README updated.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 47 passed, Integration 165 passed, 0 failed, 0 skipped (before: 33 and 128). `npm --prefix frontend test`: 50 passed, 0 failed, 0 skipped (before: 40). `dotnet build --no-incremental`: 0 warnings, 0 errors. Frontend lint and build succeeded. No new packages.
+- **Criteria:**
+  - Uniqueness, search and refusals: in `PetApiTests`, `Chip_number_of_another_active_pet_returns_409_and_creates_nothing`, `Two_pets_without_a_chip_number_are_allowed`, `Chip_number_of_a_deleted_pet_can_be_used_again` (`DeletedAt` set directly), `Search_finds_a_pet_by_part_of_the_name_ignoring_case_and_by_chip_number`, `Only_an_administrator_may_change_pets` (veterinarian 403 on create and update; pet owner 403 on both) and `Pets_are_read_by_staff_only` (pet owner 403 on list and get).
+  - Update: `Updated_fields_are_returned_by_a_following_get_and_the_owner_stays`, `Changing_the_chip_number_to_another_active_pets_returns_409_and_changes_nothing`, `Saving_a_pet_with_its_own_unchanged_chip_number_succeeds`.
+  - Frontend tests: `pets.test.tsx`, groups `pet search` and `pet form`.
+  - UI adding and finding: `pets.test.tsx`, `adds a pet to an owner, which is then found by part of its name`, and a successful build. With a throwaway database, create (201), duplicate chip (409), veterinarian create (403) and search by part of the name were also sent through the Vite proxy to the running API. Not tried in a browser.
+- **Manual checks:** sign in at `http://localhost:5173` as `admin@vetclinic.local`, open Owners and an owner, choose Add pet, save it, then open Pets and search part of its name and its chip number; edit the pet. As `vet@vetclinic.local`, open the same owner and pet and check that nothing can be changed.
+- **Decisions and deviations:**
+  - Only the chip number is optional, as in `TASK.md` section 3; breed, date of birth and coloring are required. Name, breed and coloring allow up to 200 characters.
+  - `TASK.md` does not list the values of sex. They are Male, Female and Unknown.
+  - The date of birth is not checked against today, so a future date is accepted. No requirement asks for the check, and the clinic time zone that would define "today" arrives in increment 10.
+  - A chip number is stored without spaces and dashes and in upper case, at most 32 characters, with no required format. Search matches the whole stored value (A8).
+  - A missing or unknown owner on create returns 400 on `ownerId`.
+  - The pet list is not paginated, as neither `TASK.md` nor the plan asks for it.
+  - The fake API in `owners.test.tsx` now answers the pet list of the owner page; no assertion changed.
+- **For later increments:**
+  - Nothing sets `Pet.DeletedAt` yet. Increment 13 must leave deleted pets out of `PetStore.SearchAsync` (search and owner page), mark them in the response of get, answer 409 to update, and refuse a pet for a deleted owner (`PetStore.OwnerExistsAsync` and `CreatePetHandler`).
+  - The booking pet search (10) can use `GET /api/pets?search=`; the response has `ownerName`.
+  - Increment 18 adds history to `PetDetailPage`; `LoadedPet` handles its loading and error states.

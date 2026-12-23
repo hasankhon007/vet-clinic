@@ -1,6 +1,7 @@
 using VetClinic.Application.Auth;
 using VetClinic.Application.Employees;
 using VetClinic.Application.Owners;
+using VetClinic.Application.Pets;
 using VetClinic.Infrastructure;
 using VetClinic.WebApi.Auth;
 using VetClinic.WebApi.Endpoints;
@@ -26,6 +27,10 @@ builder.Services.AddScoped<GetOwnerHandler>();
 builder.Services.AddScoped<CreateOwnerHandler>();
 builder.Services.AddScoped<UpdateOwnerHandler>();
 builder.Services.AddScoped<CreateOwnerLoginHandler>();
+builder.Services.AddScoped<SearchPetsHandler>();
+builder.Services.AddScoped<GetPetHandler>();
+builder.Services.AddScoped<CreatePetHandler>();
+builder.Services.AddScoped<UpdatePetHandler>();
 
 var app = builder.Build();
 
@@ -42,6 +47,7 @@ app.MapHealthChecks("/api/health").AllowAnonymous();
 app.MapAuthEndpoints();
 app.MapEmployeeEndpoints();
 app.MapOwnerEndpoints();
+app.MapPetEndpoints();
 
 if (app.Environment.IsDevelopment())
 {

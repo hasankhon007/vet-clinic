@@ -15,11 +15,16 @@ import { EditOwnerPage } from './features/owners/EditOwnerPage'
 import { NewOwnerPage } from './features/owners/NewOwnerPage'
 import { OwnerDetailPage } from './features/owners/OwnerDetailPage'
 import { OwnerListPage } from './features/owners/OwnerListPage'
+import { EditPetPage } from './features/pets/EditPetPage'
+import { NewPetPage } from './features/pets/NewPetPage'
+import { PetDetailPage } from './features/pets/PetDetailPage'
+import { PetListPage } from './features/pets/PetListPage'
 import { getToken, subscribeToSession } from './shared/api/session'
 
 // The pages that are built. The others show a placeholder.
 const pageElements: Record<string, ReactNode> = {
   '/owners': <OwnerListPage />,
+  '/pets': <PetListPage />,
   '/employees': <EmployeeListPage />,
 }
 
@@ -90,6 +95,30 @@ export default function App() {
           element={
             <RequireRole roles={['Administrator']}>
               <EditOwnerPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/owners/:id/pets/new"
+          element={
+            <RequireRole roles={['Administrator']}>
+              <NewPetPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/pets/:id"
+          element={
+            <RequireRole roles={['Administrator', 'Veterinarian']}>
+              <PetDetailPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/pets/:id/edit"
+          element={
+            <RequireRole roles={['Administrator']}>
+              <EditPetPage />
             </RequireRole>
           }
         />

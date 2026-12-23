@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { useCurrentUser } from '../auth/api'
+import { OwnerPets } from '../pets/OwnerPets'
 import { CreateLoginForm } from './CreateLoginForm'
 import { LoadedOwner } from './LoadedOwner'
 
@@ -27,6 +28,7 @@ export function OwnerDetailPage() {
             <dt className="text-slate-600">Login</dt>
             <dd>{owner.loginEmail ?? 'No login'}</dd>
           </dl>
+          <OwnerPets key={owner.id} ownerId={owner.id} />
           {isAdministrator && !owner.loginEmail && <CreateLoginForm key={owner.id} ownerId={owner.id} />}
         </>
       )}

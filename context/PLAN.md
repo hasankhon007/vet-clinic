@@ -77,7 +77,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 3 | Frontend foundation and sign-in screen | 2 | completed |
 | 4 | Employee management | 3 | completed |
 | 5 | Owner management and search | 3 | completed |
-| 6 | Pet management and search | 5 | pending |
+| 6 | Pet management and search | 5 | completed |
 | 7 | Price list: services and medications | 3 | pending |
 | 8 | Appointment state machine | 1 | pending |
 | 9 | Booking and scheduling API | 4, 6, 8 | pending |
@@ -226,7 +226,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] In the UI an administrator searches a phone, gets no match and creates the owner.
 
 ### Increment 6: Pet management and search
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 5
 - **Covers:** BR-14, BR-18, AC-10
 
@@ -244,10 +244,10 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `Pet` entity, pet search endpoint, pet page.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: duplicate chip number among active pets returns 409; two pets without chip numbers are allowed; a chip number of a pet with `deletedAt` set can be reused; search finds a pet by partial name ignoring case and by chip number; veterinarian writes and all pet owner calls return 403.
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update of a pet's fields is returned by a following get; changing the chip number to another active pet's chip number returns 409; saving a pet with its own unchanged chip number succeeds.
-- [ ] `npm --prefix frontend test` passes with tests of pet search and the pet form.
-- [ ] In the UI an administrator adds a pet to an owner and finds it by part of its name.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: duplicate chip number among active pets returns 409; two pets without chip numbers are allowed; a chip number of a pet with `deletedAt` set can be reused; search finds a pet by partial name ignoring case and by chip number; veterinarian writes and all pet owner calls return 403.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update of a pet's fields is returned by a following get; changing the chip number to another active pet's chip number returns 409; saving a pet with its own unchanged chip number succeeds.
+- [x] `npm --prefix frontend test` passes with tests of pet search and the pet form.
+- [x] In the UI an administrator adds a pet to an owner and finds it by part of its name.
 
 ### Increment 7: Price list: services and medications
 - **Status:** pending

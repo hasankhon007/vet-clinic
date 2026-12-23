@@ -18,6 +18,8 @@ type Routes = Parameters<typeof fakeApi>[0]
 function signedInAs(role: string, routes: Routes = {}) {
   return fakeApi({
     'GET /api/auth/me': () => json({ id: 'user-1', email: 'me@vetclinic.local', role, employeeId: 'employee-9' }),
+    // The page of an owner also lists their pets.
+    'GET /api/pets?ownerId=owner-1': () => json([]),
     ...routes,
   })
 }

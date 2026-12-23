@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using VetClinic.Application.Auth;
 using VetClinic.Application.Employees;
 using VetClinic.Application.Owners;
+using VetClinic.Application.Pets;
 using VetClinic.Infrastructure.Auth;
 using VetClinic.Infrastructure.Persistence;
 using VetClinic.Infrastructure.Persistence.Seeding;
@@ -30,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<IUserAccounts, UserAccounts>();
         services.AddScoped<IEmployeeStore, EmployeeStore>();
         services.AddScoped<IOwnerStore, OwnerStore>();
+        services.AddScoped<IPetStore, PetStore>();
         services.AddScoped<DevelopmentSeeder>();
         services.AddJwtAuthentication(JwtSettings.From(configuration));
 

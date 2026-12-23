@@ -11,7 +11,6 @@ namespace VetClinic.Infrastructure.Persistence;
 internal sealed class OwnerStore(AppDbContext dbContext) : IOwnerStore
 {
     private const string UniqueEmailIndex = "IX_Users_Email";
-    private const string LikeEscape = "\\";
 
     public async Task<IReadOnlyList<OwnerDetails>> SearchAsync(
         string? text, string? phone, CancellationToken cancellationToken)
@@ -19,9 +18,9 @@ internal sealed class OwnerStore(AppDbContext dbContext) : IOwnerStore
         IQueryable<Owner> owners = dbContext.Owners;
         if (text is not null)
         {
-            var pattern = $"%{EscapeLike(text)}%";
+            var pattern = LikePattern.Containing(text);
             owners = owners.Where(owner =>
-                EF.Functions.ILike(owner.FullName, pattern, LikeEscape) || (phone != null && owner.Phone == phone));
+                EF.Functions.ILike(owner.FullName, pattern, LikePattern.Escape) || (phone != null && owner.Phone == phone));
         }
 
         return await Details(owners.OrderBy(owner => owner.FullName).ThenBy(owner => owner.Id))
@@ -79,11 +78,6 @@ internal sealed class OwnerStore(AppDbContext dbContext) : IOwnerStore
             throw new ConflictException("This email is already used by another account.");
         }
     }
-
-    private static string EscapeLike(string text) => text
-        .Replace(LikeEscape, LikeEscape + LikeEscape)
-        .Replace("%", LikeEscape + "%")
-        .Replace("_", LikeEscape + "_");
 
     private IQueryable<OwnerDetails> Details(IQueryable<Owner> owners) =>
         from owner in owners.AsNoTracking()
