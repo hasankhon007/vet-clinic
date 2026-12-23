@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using VetClinic.Application.Auth;
+using VetClinic.Application.Employees;
 using VetClinic.Infrastructure.Auth;
 using VetClinic.Infrastructure.Persistence;
 using VetClinic.Infrastructure.Persistence.Seeding;
@@ -26,6 +27,7 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>();
         services.AddScoped<IUserAccounts, UserAccounts>();
+        services.AddScoped<IEmployeeStore, EmployeeStore>();
         services.AddScoped<DevelopmentSeeder>();
         services.AddJwtAuthentication(JwtSettings.From(configuration));
 

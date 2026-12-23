@@ -89,3 +89,30 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - To build a page, give its path in `App.tsx` its own element instead of `PlaceholderPage`, keeping `RequireRole`. Sub-routes such as a detail page need their own route with `RequireRole`.
   - `useCurrentUser()` returns the signed-in user under the protected routes. The query cache is cleared when the session ends.
   - Tests use `fakeApi` with keys such as `'GET /api/owners'` (the path includes the query string) and `renderApp(path)`; `startSession('token')` signs in.
+
+## Increment 4: Employee management
+
+- **Date:** 2026-12-23
+- **Result:** completed
+- **Built:**
+  - Endpoints, administrator only: `GET /api/employees`, `GET /api/employees/{id}`, `POST /api/employees` (`{ fullName, role, specialization, email, password }`, 201), `PUT /api/employees/{id}` (`{ fullName, specialization }`). Responses: `{ id, fullName, role, specialization, email, isActive }`.
+  - `GET /api/veterinarians` for staff: `{ id, fullName, isActive }`, including deactivated ones, ordered by name.
+  - Domain: `Employee.Update`, `Employee.IsEmployeeRole`, `Employee.MayHaveSpecialization`, field length constants on `Employee` and `User`.
+  - Application `Employees` (one handler per use case, `IEmployeeStore`), `Infrastructure/Persistence/EmployeeStore`. No schema change and no migration.
+  - UI: `features/employees` with the list (`/employees`), the new form (`/employees/new`) and the edit form (`/employees/:id`); `shared/ui/SelectField`.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 10 passed, Integration 90 passed, 0 failed, 0 skipped (before: 7 and 52). `npm --prefix frontend test`: 27 passed, 0 failed, 0 skipped (before: 15). `dotnet build --no-incremental`: 0 warnings, 0 errors. Frontend lint and build succeeded.
+- **Criteria:**
+  - Create, sign-in and refusals: in `EmployeeApiTests`, `Created_employee_is_returned_and_can_sign_in_with_the_role`, `Specialization_for_an_administrator_returns_400_and_creates_nothing`, `Email_of_any_account_in_another_letter_case_returns_409_and_creates_nothing`, `Only_an_administrator_may_manage_employees`.
+  - Update: `Updated_name_and_specialization_are_returned_by_a_following_get`, `Rejected_update_of_an_administrator_returns_400_and_changes_nothing`, `Update_leaves_role_email_password_and_active_flag_unchanged`.
+  - Form: `employees.test.tsx`, `shows validation errors of the server next to their fields`.
+  - UI creation: `employees.test.tsx`, `creates a veterinarian, who then appears in the list`, and a successful build. With a throwaway database, the create, list and veterinarian requests were also sent through the Vite proxy to the running API (201, 400, 200). Not tried in a browser.
+- **Manual checks:** sign in at `http://localhost:5173` as `admin@vetclinic.local`, open Employees, create a veterinarian and see it in the list; edit its name and specialization; sign out and sign in as the new veterinarian.
+- **Decisions and deviations:**
+  - Full name and specialization allow up to 200 characters (the column sizes). The initial password needs at least 8 characters, as the seed password does.
+  - Specialization is optional for a veterinarian, as in increment 2. A blank one is stored as none, so a blank one for an administrator is not an error.
+  - The list and get endpoints for employees are for administrators only; veterinarians use `/api/veterinarians`.
+  - A duplicate email is refused by a check and, for simultaneous requests, by the unique index.
+- **For later increments:**
+  - Increment 5 creates owner logins: the email and password checks are in `CreateEmployeeHandler` and can be moved where both use them. `EmployeeStore.AddAsync` shows how the unique email index becomes a 409.
+  - Booking screens (10) should offer only veterinarians with `isActive` true.
+  - A new built page goes into `pageElements` in `App.tsx`. `SelectField` is available for choices.

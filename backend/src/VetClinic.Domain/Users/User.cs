@@ -3,6 +3,8 @@ namespace VetClinic.Domain.Users;
 /// <summary>A login account.</summary>
 public sealed class User
 {
+    public const int MaxEmailLength = 254;
+
     public User(string email, string passwordHash, Role role)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(email);

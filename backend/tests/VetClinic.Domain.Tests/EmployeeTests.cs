@@ -38,5 +38,32 @@ public class EmployeeTests
         Assert.Throws<ArgumentException>(() => new Employee("Ann Lee", Account(Role.PetOwner)));
     }
 
+    [Fact]
+    public void Update_changes_name_and_specialization_only()
+    {
+        var account = Account(Role.Veterinarian);
+        var employee = new Employee("Ann Lee", account, "Surgery");
+
+        employee.Update(" Ann Park ", "  ");
+
+        Assert.Equal("Ann Park", employee.FullName);
+        Assert.Null(employee.Specialization);
+        Assert.Equal(Role.Veterinarian, employee.Role);
+        Assert.Equal(account.Id, employee.UserId);
+        Assert.True(employee.IsActive);
+    }
+
+    [Theory]
+    [InlineData("Ann Park", "Surgery")]
+    [InlineData("  ", null)]
+    public void Invalid_update_is_rejected_and_changes_nothing(string fullName, string? specialization)
+    {
+        var employee = new Employee("Ann Lee", Account(Role.Administrator));
+
+        Assert.ThrowsAny<ArgumentException>(() => employee.Update(fullName, specialization));
+        Assert.Equal("Ann Lee", employee.FullName);
+        Assert.Null(employee.Specialization);
+    }
+
     private static User Account(Role role) => new("ann@example.com", "hash", role);
 }

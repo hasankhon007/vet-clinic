@@ -75,7 +75,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 1 | Backend foundation: database, errors, test projects | none | completed |
 | 2 | Sign-in API, roles and seeded accounts | 1 | completed |
 | 3 | Frontend foundation and sign-in screen | 2 | completed |
-| 4 | Employee management | 3 | pending |
+| 4 | Employee management | 3 | completed |
 | 5 | Owner management and search | 3 | pending |
 | 6 | Pet management and search | 5 | pending |
 | 7 | Price list: services and medications | 3 | pending |
@@ -176,7 +176,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] With the API running, each seeded account signs in at `http://localhost:5173` and sees its own navigation.
 
 ### Increment 4: Employee management
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 3
 - **Covers:** BR-18
 
@@ -193,10 +193,10 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `GET /api/veterinarians`.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: a created veterinarian can sign in; specialization on an administrator returns 400; duplicate email returns 409; veterinarian and pet owner get 403 on management endpoints.
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update of a veterinarian's full name and specialization is returned by a following get; an update that gives an administrator a specialization returns 400; role, login email and active flag are unchanged after an update.
-- [ ] `npm --prefix frontend test` passes with a test of the employee form including a server validation error.
-- [ ] An administrator creates a veterinarian in the UI and it appears in the list.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: a created veterinarian can sign in; specialization on an administrator returns 400; duplicate email returns 409; veterinarian and pet owner get 403 on management endpoints.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update of a veterinarian's full name and specialization is returned by a following get; an update that gives an administrator a specialization returns 400; role, login email and active flag are unchanged after an update.
+- [x] `npm --prefix frontend test` passes with a test of the employee form including a server validation error.
+- [x] An administrator creates a veterinarian in the UI and it appears in the list.
 
 ### Increment 5: Owner management and search
 - **Status:** pending

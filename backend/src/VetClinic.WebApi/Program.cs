@@ -1,4 +1,5 @@
 using VetClinic.Application.Auth;
+using VetClinic.Application.Employees;
 using VetClinic.Infrastructure;
 using VetClinic.WebApi.Auth;
 using VetClinic.WebApi.Endpoints;
@@ -14,6 +15,11 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddScoped<SignInHandler>();
 builder.Services.AddScoped<GetCurrentUserHandler>();
+builder.Services.AddScoped<ListEmployeesHandler>();
+builder.Services.AddScoped<GetEmployeeHandler>();
+builder.Services.AddScoped<CreateEmployeeHandler>();
+builder.Services.AddScoped<UpdateEmployeeHandler>();
+builder.Services.AddScoped<ListVeterinariansHandler>();
 
 var app = builder.Build();
 
@@ -28,6 +34,7 @@ app.UseAuthorization();
 
 app.MapHealthChecks("/api/health").AllowAnonymous();
 app.MapAuthEndpoints();
+app.MapEmployeeEndpoints();
 
 if (app.Environment.IsDevelopment())
 {
