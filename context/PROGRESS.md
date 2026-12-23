@@ -61,3 +61,31 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - Increment 13 adds the deleted owner case to `UserAccount.MayBeUsed` and to the query in `Infrastructure/Persistence/UserAccounts.cs`.
   - Test helpers on `ApiFixture`: `CreateClientAsync(role)`, `SignedInAsync(client, email)`, `CreateUserAsync(role)`, `SeededEmail(role)`, `Password`.
   - A local `.env` created before this increment needs `Jwt__SigningKey` and `Seed__Password`, or the API and `dotnet ef` do not start (`dotnet ef` needs only the signing key and the connection string).
+
+## Increment 3: Frontend foundation and sign-in screen
+
+- **Date:** 2026-12-23
+- **Result:** completed
+- **Built:**
+  - `shared/api`: `apiRequest`/`apiSend` (adds the token, reads problem details into `ApiError` with `fieldErrors`, ends the session on a 401), the token store in `session.ts`, `useSession`. `shared/queryClient.ts`.
+  - `shared/ui`: `TextField` (label and field errors), `Button`, `ErrorMessage`, `LoadingState`.
+  - `features/auth`: `SignInPage`, `useCurrentUser`, `RequireSession`, `RequireRole`. `features/health`: `ApiStatus`, shown on the sign-in page.
+  - `features/layout`: `AppLayout` with sign-out, `pages.ts` (paths, titles and allowed roles), home, placeholder and not-found pages.
+  - Test utilities in `src/test`: `setup.ts`, `fakeApi.ts` (fakes `fetch`), `renderApp.tsx`.
+  - Tailwind CSS through `@tailwindcss/vite`; `npm test` script (`vitest run`). README updated. No backend changes.
+- **Tests:** `npm --prefix frontend test`: 15 passed, 0 failed, 0 skipped (there were no frontend tests before). Backend, run before the increment: Domain 7 passed, Integration 52 passed.
+- **Criteria:**
+  - Build, lint, test: all three succeeded, in the repository and, after `npm ci`, on a copy of `git ls-files -co --exclude-standard`.
+  - Tests: `App.test.tsx`: `successful sign-in as ... opens the layout of that role` (three roles), `a 401 shows the message of the server and stays on sign-in`, `... without a token shows sign-in`.
+  - Seeded accounts: with the API and the Vite server running, headless Chrome at `http://localhost:5173` signed in as `admin@`, `vet@` and `owner@vetclinic.local`. Navigation: administrator Appointments, Owners, Pets, Employees, Services, Medications; veterinarian the same without Employees; pet owner My profile, My pets, My appointments, My payments. A wrong password showed the server's message, and `/owners` without a token led to `/sign-in`.
+- **Manual checks:** at `http://localhost:5173`, sign in with each of the three seeded accounts, check the navigation, and sign out.
+- **Decisions and deviations:**
+  - Packages: `react-router` 8.5 (routing), `@tanstack/react-query` 5 (server state), `tailwindcss` and `@tailwindcss/vite` 4 (styling), and for tests `vitest` 5, `jsdom` 31, `@testing-library/react` 16, `@testing-library/dom` 10 (its peer) and `@testing-library/user-event` 14.
+  - The README now asks for Node.js 22.22.2+, 24.15+ or 26+ (was 22.12+), as `react-router` and `jsdom` require it.
+  - The token is kept in `sessionStorage`: it survives a reload and ends when the tab is closed. A new tab asks for sign-in again.
+  - The pages in the navigation of each role are a choice of this increment: veterinarians see Services and Medications (staff may read them) but not Employees.
+- **For later increments:**
+  - Send every request with `apiRequest` (JSON answer) or `apiSend` (body not needed). `ApiError.fieldErrors` goes to `TextField`'s `errors`.
+  - To build a page, give its path in `App.tsx` its own element instead of `PlaceholderPage`, keeping `RequireRole`. Sub-routes such as a detail page need their own route with `RequireRole`.
+  - `useCurrentUser()` returns the signed-in user under the protected routes. The query cache is cleared when the session ends.
+  - Tests use `fakeApi` with keys such as `'GET /api/owners'` (the path includes the query string) and `renderApp(path)`; `startSession('token')` signs in.

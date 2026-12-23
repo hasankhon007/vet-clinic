@@ -2,18 +2,18 @@
 
 Web application for running a veterinary clinic: owners, pets, appointments, prescriptions and payments.
 
-Current state: the API signs users in and enforces their roles. No clinic features are implemented yet, and the UI has no sign-in screen.
+Current state: users sign in through the UI and see the navigation of their role, and the API enforces the roles. No clinic features are implemented yet; their pages are placeholders.
 
 ## Stack
 
 - Backend: .NET 10 Web API, Clean Architecture (`Domain`, `Application`, `Infrastructure`, `WebApi`)
 - Database: PostgreSQL 17 with EF Core migrations
-- Frontend: React, TypeScript, Vite
+- Frontend: React, TypeScript, Vite, Tailwind CSS, TanStack Query, React Router
 
 ## Prerequisites
 
 - .NET 10 SDK
-- Node.js 22.12 or later
+- Node.js 22.22.2 or later in the 22 line, 24.15 or later in the 24 line, or 26 or later
 - Docker with Docker Compose, running. It provides the local database and the database for the integration tests.
 
 ## Configuration
@@ -58,7 +58,7 @@ npm --prefix frontend run dev
 
 In Development the API applies database migrations at startup, so the database must be running before it starts.
 
-`curl http://localhost:5080/api/health` returns `Healthy`, or `Unhealthy` (503) when the database cannot be reached. The page shows `API status: online` when the API, its database and the UI are running.
+`curl http://localhost:5080/api/health` returns `Healthy`, or `Unhealthy` (503) when the database cannot be reached. The sign-in page at http://localhost:5173 shows `API status: online` when the API, its database and the UI are running. Sign in there with one of the development accounts below. The UI keeps you signed in until you sign out, close the browser tab, or the token expires.
 
 Stop the database with `docker compose down`.
 
@@ -94,7 +94,11 @@ Every endpoint except `/api/health` and `/api/auth/login` requires a token.
 dotnet build backend/VetClinic.slnx
 dotnet test backend/VetClinic.slnx
 npm --prefix frontend run build
+npm --prefix frontend run lint
+npm --prefix frontend test
 ```
+
+The frontend commands need `npm --prefix frontend install` first. The frontend tests run once and need neither the API nor Docker.
 
 The integration tests start their own PostgreSQL container and need only Docker, not `.env`.
 

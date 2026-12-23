@@ -74,7 +74,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 |---|-------|------------|--------|
 | 1 | Backend foundation: database, errors, test projects | none | completed |
 | 2 | Sign-in API, roles and seeded accounts | 1 | completed |
-| 3 | Frontend foundation and sign-in screen | 2 | pending |
+| 3 | Frontend foundation and sign-in screen | 2 | completed |
 | 4 | Employee management | 3 | pending |
 | 5 | Owner management and search | 3 | pending |
 | 6 | Pet management and search | 5 | pending |
@@ -152,7 +152,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] Starting the API twice does not duplicate seed data.
 
 ### Increment 3: Frontend foundation and sign-in screen
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 2
 - **Covers:** AC-1, AC-2
 
@@ -171,9 +171,9 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** API client, app layout, role-aware routing, form and error display components, test utilities.
 
 **Completion criteria:**
-- [ ] `npm --prefix frontend run build`, `npm --prefix frontend run lint` and `npm --prefix frontend test` succeed.
-- [ ] Tests show: successful sign-in opens the role's layout; a 401 shows an error message; a protected route without a token shows sign-in.
-- [ ] With the API running, each seeded account signs in at `http://localhost:5173` and sees its own navigation.
+- [x] `npm --prefix frontend run build`, `npm --prefix frontend run lint` and `npm --prefix frontend test` succeed.
+- [x] Tests show: successful sign-in opens the role's layout; a 401 shows an error message; a protected route without a token shows sign-in.
+- [x] With the API running, each seeded account signs in at `http://localhost:5173` and sees its own navigation.
 
 ### Increment 4: Employee management
 - **Status:** pending
