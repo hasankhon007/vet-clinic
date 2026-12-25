@@ -6,7 +6,7 @@ Created: 2026-12-22. Last revised: 2026-12-22.
 The finished plan delivers a web application for one clinic: role-based sign-in, owners, pets, employees and a price list, appointment booking with a controlled lifecycle and audit log, medical records, prescriptions, payments, pet history and a read-only view for pet owners. It consists of 21 increments, mostly vertical slices (API, UI and tests together), split into API and UI increments where one would be too large.
 
 ## Current state
-- `backend/VetClinic.slnx` with four projects (`Domain`, `Application`, `Infrastructure`, `WebApi`) targeting .NET 10, with references already set up. `global.json` pins SDK 10.0.100 (`latestFeature`).
+- `backend/VetClinic.slnx` with four projects (`Domain`, `Application`, `Infrastructure`, `WebApi`) targeting .NET 10, with references already set up. `backend/global.json` pins SDK 10.0.100 (`latestFeature`).
 - `WebApi/Program.cs` only maps a health check at `/api/health`. The API runs on `http://localhost:5080`. The other three projects contain no source files.
 - `frontend` has React 19, TypeScript, Vite 8 and oxlint. `App.tsx` shows the API status. `vite.config.ts` proxies `/api`.
 - There are no test projects, no frontend test runner, no Tailwind, no TanStack Query, no database, no Docker Compose file and no authentication.
@@ -72,15 +72,15 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 
 | # | Title | Depends on | Status |
 |---|-------|------------|--------|
-| 1 | Backend foundation: database, errors, test projects | none | completed |
-| 2 | Sign-in API, roles and seeded accounts | 1 | completed |
-| 3 | Frontend foundation and sign-in screen | 2 | completed |
-| 4 | Employee management | 3 | completed |
-| 5 | Owner management and search | 3 | completed |
-| 6 | Pet management and search | 5 | completed |
-| 7 | Price list: services and medications | 3 | completed |
-| 8 | Appointment state machine | 1 | completed |
-| 9 | Booking and scheduling API | 4, 6, 8 | completed |
+| 1 | Backend foundation: database, errors, test projects | none | pending |
+| 2 | Sign-in API, roles and seeded accounts | 1 | pending |
+| 3 | Frontend foundation and sign-in screen | 2 | pending |
+| 4 | Employee management | 3 | pending |
+| 5 | Owner management and search | 3 | pending |
+| 6 | Pet management and search | 5 | pending |
+| 7 | Price list: services and medications | 3 | pending |
+| 8 | Appointment state machine | 1 | pending |
+| 9 | Booking and scheduling API | 4, 6, 8 | pending |
 | 10 | Appointments table and booking screens | 9 | pending |
 | 11 | Transition API and audit log | 9 | pending |
 | 12 | Appointment page: status actions and audit view | 10, 11 | pending |
@@ -97,7 +97,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 ## Increments
 
 ### Increment 1: Backend foundation: database, errors, test projects
-- **Status:** completed
+- **Status:** pending
 - **Depends on:** none
 - **Covers:** AC-1 (setup)
 
@@ -119,13 +119,13 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `AppDbContext`, error types and their HTTP mapping, integration test fixture (API client on a real database).
 
 **Completion criteria:**
-- [x] `dotnet build backend/VetClinic.slnx` succeeds.
-- [x] `dotnet test backend/VetClinic.slnx` passes, including an integration test that gets 200 from `/api/health` against a migrated Testcontainers database and a test that an unhandled conflict error returns 409 as `application/problem+json`.
-- [x] After copying `.env.example` to `.env`, filling in the values, and running `set -a; source .env; set +a`, `docker compose up -d` and `dotnet run --project backend/src/VetClinic.WebApi` as the README describes, `curl http://localhost:5080/api/health` returns `Healthy`; with the database stopped it does not.
-- [x] `git grep` finds no password or key value in tracked files.
+- [ ] `dotnet build backend/VetClinic.slnx` succeeds.
+- [ ] `dotnet test backend/VetClinic.slnx` passes, including an integration test that gets 200 from `/api/health` against a migrated Testcontainers database and a test that an unhandled conflict error returns 409 as `application/problem+json`.
+- [ ] After copying `.env.example` to `.env`, filling in the values, and running `set -a; source .env; set +a`, `docker compose up -d` and `dotnet run --project backend/src/VetClinic.WebApi` as the README describes, `curl http://localhost:5080/api/health` returns `Healthy`; with the database stopped it does not.
+- [ ] `git grep` finds no password or key value in tracked files.
 
 ### Increment 2: Sign-in API, roles and seeded accounts
-- **Status:** completed
+- **Status:** pending
 - **Depends on:** 1
 - **Covers:** AC-2, AC-14, BR-18, BR-20
 
@@ -146,13 +146,13 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** current-user abstraction (user ID, role, employee ID), role policies, the employee active flag, the per-request account check, integration test helpers that sign in as each role.
 
 **Completion criteria:**
-- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: each of the three seeded accounts logs in and `/api/auth/me` returns its role; a wrong password returns 401; a request without a token returns 401; a test endpoint or policy check refuses a wrong role with 403.
-- [x] The endpoint enumeration test passes.
-- [x] A test signs in as an employee, sets the active flag to false directly in the database, and shows that the existing token returns 401 and a new sign-in returns 401.
-- [x] Starting the API twice does not duplicate seed data.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: each of the three seeded accounts logs in and `/api/auth/me` returns its role; a wrong password returns 401; a request without a token returns 401; a test endpoint or policy check refuses a wrong role with 403.
+- [ ] The endpoint enumeration test passes.
+- [ ] A test signs in as an employee, sets the active flag to false directly in the database, and shows that the existing token returns 401 and a new sign-in returns 401.
+- [ ] Starting the API twice does not duplicate seed data.
 
 ### Increment 3: Frontend foundation and sign-in screen
-- **Status:** completed
+- **Status:** pending
 - **Depends on:** 2
 - **Covers:** AC-1, AC-2
 
@@ -171,12 +171,12 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** API client, app layout, role-aware routing, form and error display components, test utilities.
 
 **Completion criteria:**
-- [x] `npm --prefix frontend run build`, `npm --prefix frontend run lint` and `npm --prefix frontend test` succeed.
-- [x] Tests show: successful sign-in opens the role's layout; a 401 shows an error message; a protected route without a token shows sign-in.
-- [x] With the API running, each seeded account signs in at `http://localhost:5173` and sees its own navigation.
+- [ ] `npm --prefix frontend run build`, `npm --prefix frontend run lint` and `npm --prefix frontend test` succeed.
+- [ ] Tests show: successful sign-in opens the role's layout; a 401 shows an error message; a protected route without a token shows sign-in.
+- [ ] With the API running, each seeded account signs in at `http://localhost:5173` and sees its own navigation.
 
 ### Increment 4: Employee management
-- **Status:** completed
+- **Status:** pending
 - **Depends on:** 3
 - **Covers:** BR-18
 
@@ -193,13 +193,13 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `GET /api/veterinarians`.
 
 **Completion criteria:**
-- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: a created veterinarian can sign in; specialization on an administrator returns 400; duplicate email returns 409; veterinarian and pet owner get 403 on management endpoints.
-- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update of a veterinarian's full name and specialization is returned by a following get; an update that gives an administrator a specialization returns 400; role, login email and active flag are unchanged after an update.
-- [x] `npm --prefix frontend test` passes with a test of the employee form including a server validation error.
-- [x] An administrator creates a veterinarian in the UI and it appears in the list.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: a created veterinarian can sign in; specialization on an administrator returns 400; duplicate email returns 409; veterinarian and pet owner get 403 on management endpoints.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update of a veterinarian's full name and specialization is returned by a following get; an update that gives an administrator a specialization returns 400; role, login email and active flag are unchanged after an update.
+- [ ] `npm --prefix frontend test` passes with a test of the employee form including a server validation error.
+- [ ] An administrator creates a veterinarian in the UI and it appears in the list.
 
 ### Increment 5: Owner management and search
-- **Status:** completed
+- **Status:** pending
 - **Depends on:** 3
 - **Covers:** BR-13, BR-18, AC-10
 
@@ -219,14 +219,14 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `Owner` entity and endpoints, soft-delete column.
 
 **Completion criteria:**
-- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: a phone with spaces and dashes is stored as `+` and digits; a missing or invalid phone returns 400; a duplicate phone among active owners returns 409 and the same phone is allowed when the other owner has `deletedAt` set; search finds an owner by part of the name in another letter case and by phone; a veterinarian gets 403 on writes; a pet owner gets 403.
-- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update of an owner's name, phone and email is returned by a following get; changing the phone to another active owner's phone returns 409; saving an owner with their own unchanged phone succeeds.
-- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: after the administrator creates a login for an existing owner, that email and initial password sign in and `/api/auth/me` returns `PetOwner`; a duplicate email returns 409; a second login for the same owner returns 409; a veterinarian gets 403.
-- [x] `npm --prefix frontend test` passes with tests of search, the owner form and the create-login form including a duplicate email error.
-- [x] In the UI an administrator searches a phone, gets no match and creates the owner.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: a phone with spaces and dashes is stored as `+` and digits; a missing or invalid phone returns 400; a duplicate phone among active owners returns 409 and the same phone is allowed when the other owner has `deletedAt` set; search finds an owner by part of the name in another letter case and by phone; a veterinarian gets 403 on writes; a pet owner gets 403.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update of an owner's name, phone and email is returned by a following get; changing the phone to another active owner's phone returns 409; saving an owner with their own unchanged phone succeeds.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: after the administrator creates a login for an existing owner, that email and initial password sign in and `/api/auth/me` returns `PetOwner`; a duplicate email returns 409; a second login for the same owner returns 409; a veterinarian gets 403.
+- [ ] `npm --prefix frontend test` passes with tests of search, the owner form and the create-login form including a duplicate email error.
+- [ ] In the UI an administrator searches a phone, gets no match and creates the owner.
 
 ### Increment 6: Pet management and search
-- **Status:** completed
+- **Status:** pending
 - **Depends on:** 5
 - **Covers:** BR-14, BR-18, AC-10
 
@@ -244,13 +244,13 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `Pet` entity, pet search endpoint, pet page.
 
 **Completion criteria:**
-- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: duplicate chip number among active pets returns 409; two pets without chip numbers are allowed; a chip number of a pet with `deletedAt` set can be reused; search finds a pet by partial name ignoring case and by chip number; veterinarian writes and all pet owner calls return 403.
-- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update of a pet's fields is returned by a following get; changing the chip number to another active pet's chip number returns 409; saving a pet with its own unchanged chip number succeeds.
-- [x] `npm --prefix frontend test` passes with tests of pet search and the pet form.
-- [x] In the UI an administrator adds a pet to an owner and finds it by part of its name.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: duplicate chip number among active pets returns 409; two pets without chip numbers are allowed; a chip number of a pet with `deletedAt` set can be reused; search finds a pet by partial name ignoring case and by chip number; veterinarian writes and all pet owner calls return 403.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update of a pet's fields is returned by a following get; changing the chip number to another active pet's chip number returns 409; saving a pet with its own unchanged chip number succeeds.
+- [ ] `npm --prefix frontend test` passes with tests of pet search and the pet form.
+- [ ] In the UI an administrator adds a pet to an owner and finds it by part of its name.
 
 ### Increment 7: Price list: services and medications
-- **Status:** completed
+- **Status:** pending
 - **Depends on:** 3
 - **Covers:** BR-10, BR-17, BR-18
 
@@ -268,19 +268,19 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `Service`, `Medication`, active-only list endpoints.
 
 **Completion criteria:**
-- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: duplicate code or SKU returns 409; a price with three decimals or below zero returns 400; a deactivated item is missing from the active-only list and still readable by ID; no `DELETE` route exists; veterinarian writes return 403.
-- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing, for both services and medications: an update is returned by a following get; changing the code or SKU to one already in use returns 409; saving an item with its own unchanged code or SKU succeeds; a reactivated item is back in the active-only list.
-- [x] `npm --prefix frontend test` passes with a test of a price list form, deactivation and reactivation.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: duplicate code or SKU returns 409; a price with three decimals or below zero returns 400; a deactivated item is missing from the active-only list and still readable by ID; no `DELETE` route exists; veterinarian writes return 403.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing, for both services and medications: an update is returned by a following get; changing the code or SKU to one already in use returns 409; saving an item with its own unchanged code or SKU succeeds; a reactivated item is back in the active-only list.
+- [ ] `npm --prefix frontend test` passes with a test of a price list form, deactivation and reactivation.
 
 ### Increment 8: Appointment state machine
-- **Status:** completed
+- **Status:** pending
 - **Depends on:** 1
 - **Covers:** BR-1, AC-4, T1, T2, T3, T4, T5, T6, T7, T8, T9, R1, R2, R3, R4
 
 **Goal:** One Domain component holds every transition rule from section 5 of `TASK.md`, fully unit tested.
 
 **In scope:**
-- `AppointmentStatus` with the eight statuses.
+- `AppointmentStatus` with the seven statuses.
 - State machine as described in Architecture decisions: the 13 edges, permitted actor per edge (assigned veterinarian or administrator), reason requirement, data guards of T3, T4 and R2, typed results (not listed, forbidden, reason required, guard failed, allowed), and a query for the edges available to an actor.
 - A blank or whitespace reason or diagnosis counts as missing.
 
@@ -291,13 +291,13 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `AppointmentStatus`, the state machine, its guard facts and result types.
 
 **Completion criteria:**
-- [x] `dotnet test backend/VetClinic.slnx` passes with a success test for each of the 13 edges.
-- [x] Each guard has a failing test: wrong actor for every edge; missing reason for T6, T8, T9, R1, R2, R3, R4; T3 without diagnosis and without line items; T4 with non-zero balance; R2 with a line item and with a prescription.
-- [x] A theory over all 64 (from, to) pairs confirms that exactly the 13 listed ones are accepted and the other 51 give "not listed", including every transition out of `Closed` and `Cancelled`.
-- [x] `VetClinic.Domain.csproj` still has no package or project references.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with a success test for each of the 13 edges.
+- [ ] Each guard has a failing test: wrong actor for every edge; missing reason for T6, T8, T9, R1, R2, R3, R4; T3 without diagnosis and without line items; T4 with non-zero balance; R2 with a line item and with a prescription.
+- [ ] A theory over all 49 (from, to) pairs confirms that exactly the 13 listed ones are accepted and the other 36 give "not listed", including every transition out of `Closed` and `Cancelled`.
+- [ ] `VetClinic.Domain.csproj` still has no package or project references.
 
 ### Increment 9: Booking and scheduling API
-- **Status:** completed
+- **Status:** pending
 - **Depends on:** 4, 6, 8
 - **Covers:** BR-4, BR-5, BR-18, BR-20, AC-9
 
@@ -317,15 +317,15 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `Appointment` entity and endpoints, the row-locking pattern, test helper that creates an appointment in any status.
 
 **Completion criteria:**
-- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: overlap returns 409 for create and reschedule; a booking starting exactly when another ends succeeds; a `Cancelled` appointment does not block its slot; a past start returns 400; omitted duration gives 30 minutes; changing time, duration or veterinarian outside `Scheduled` returns 409; veterinarian writes return 403.
-- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing, for create and for reschedule: a zero or negative duration returns 400; an assignee who is not a veterinarian returns 400. A reschedule that moves the start into the past returns 400. Each rejected reschedule leaves the appointment unchanged.
-- [x] Tests set a veterinarian's active flag to false directly in the database and show that create and reschedule to that veterinarian return 409.
-- [x] A test sends two parallel requests for the same slot: exactly one returns 201, the other 409, and one row exists.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: overlap returns 409 for create and reschedule; a booking starting exactly when another ends succeeds; a `Cancelled` appointment does not block its slot; a past start returns 400; omitted duration gives 30 minutes; changing time, duration or veterinarian outside `Scheduled` returns 409; veterinarian writes return 403.
+- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing, for create and for reschedule: a zero or negative duration returns 400; an assignee who is not a veterinarian returns 400. A reschedule that moves the start into the past returns 400. Each rejected reschedule leaves the appointment unchanged.
+- [ ] Tests set a veterinarian's active flag to false directly in the database and show that create and reschedule to that veterinarian return 409.
+- [ ] A test sends two parallel requests for the same slot: exactly one returns 201, the other 409, and one row exists.
 
 ### Increment 10: Appointments table and booking screens
 - **Status:** pending
 - **Depends on:** 9
-- **Covers:** AC-11, BR-5, BR-18, BR-21
+- **Covers:** AC-11, BR-5, BR-18
 
 **Goal:** Staff browse appointments with filters, and an administrator books and reschedules in the UI.
 
@@ -333,7 +333,6 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - API: `GET /api/appointments` filtered by status, date range, veterinarian and pet, combined, sorted by start time and paginated (page, page size with a maximum, total count).
 - Date range (A16): the API takes `from` and `to` as calendar dates (`yyyy-MM-dd`), both inclusive, and matches start times from 00:00 on `from` up to, but not including, 00:00 on the day after `to`, in the clinic time zone, converted to UTC. `from` after `to` returns 400.
 - Clinic time zone setting (`Clinic__TimeZone`, default `Asia/Tashkent`), returned by `/api/auth/me`. A shared frontend formatter shows and reads all times in that zone.
-- Pet date of birth (BR-21): creating or updating a pet with a date of birth later than today in the clinic time zone returns 400.
 - UI: appointments table with the four filters and paging; booking form (pet search, active veterinarians only, start, duration defaulting to 30, complaint); reschedule form for `Scheduled`; a basic read-only appointment page.
 - Veterinarians see the table and page without booking controls.
 
@@ -350,7 +349,6 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [ ] `npm --prefix frontend test` passes with tests that filters change the request, paging works and a 409 overlap message is shown on the booking form.
 - [ ] `npm --prefix frontend test` passes with tests of the reschedule form: it is filled with the current start, duration, veterinarian and complaint, submits the changed values, shows a 409 overlap message and is not offered for an appointment that is not `Scheduled`.
 - [ ] In the UI an administrator books an appointment and finds it by filtering on the pet.
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: creating or updating a pet with a future date of birth returns 400; today's date in the clinic time zone is accepted.
 
 ### Increment 11: Transition API and audit log
 - **Status:** pending
@@ -647,7 +645,6 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | BR-18 | 2, 4, 5, 6, 7, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20 |
 | BR-19 | 19 |
 | BR-20 | 2, 9, 20 |
-| BR-21 | 10 |
 | AC-1 | 1, 3, 21 |
 | AC-2 | 2, 3 |
 | AC-3 | 17 |
@@ -695,5 +692,3 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 2026-12-22 | Seeded a pet with a closed appointment for the seeded pet owner (increment 19); tightened the UI check | F7 (second review) |
 | 2026-12-22 | Documented how local environment variables reach the API and added the step to the run criterion (increment 1) and the clean-checkout check | F8 (second review) |
 | 2026-12-22 | Renumbered so the release check is last: employee deactivation 21 is now 20, pet owner screens 20 is now 21 and depends on 19 and 20. Increments 1 to 19 keep their numbers. Numbers in earlier rows are the old ones | F9 (second review) |
-| 2026-12-23 | Added BR-21 (pet date of birth not later than today in the clinic time zone) to increment 10, with a completion criterion and coverage row | New requirement from the user |
-| 2026-12-25 | Corrected the counts in increment 8: eight statuses, 64 pairs and 51 unlisted pairs | `TASK.md` section 5 has eight statuses; found while implementing increment 8 |
