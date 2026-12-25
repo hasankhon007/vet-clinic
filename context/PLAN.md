@@ -79,7 +79,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 5 | Owner management and search | 3 | completed |
 | 6 | Pet management and search | 5 | completed |
 | 7 | Price list: services and medications | 3 | completed |
-| 8 | Appointment state machine | 1 | pending |
+| 8 | Appointment state machine | 1 | completed |
 | 9 | Booking and scheduling API | 4, 6, 8 | pending |
 | 10 | Appointments table and booking screens | 9 | pending |
 | 11 | Transition API and audit log | 9 | pending |
@@ -273,7 +273,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] `npm --prefix frontend test` passes with a test of a price list form, deactivation and reactivation.
 
 ### Increment 8: Appointment state machine
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 1
 - **Covers:** BR-1, AC-4, T1, T2, T3, T4, T5, T6, T7, T8, T9, R1, R2, R3, R4
 
@@ -291,10 +291,10 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `AppointmentStatus`, the state machine, its guard facts and result types.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with a success test for each of the 13 edges.
-- [ ] Each guard has a failing test: wrong actor for every edge; missing reason for T6, T8, T9, R1, R2, R3, R4; T3 without diagnosis and without line items; T4 with non-zero balance; R2 with a line item and with a prescription.
-- [ ] A theory over all 49 (from, to) pairs confirms that exactly the 13 listed ones are accepted and the other 36 give "not listed", including every transition out of `Closed` and `Cancelled`.
-- [ ] `VetClinic.Domain.csproj` still has no package or project references.
+- [x] `dotnet test backend/VetClinic.slnx` passes with a success test for each of the 13 edges.
+- [x] Each guard has a failing test: wrong actor for every edge; missing reason for T6, T8, T9, R1, R2, R3, R4; T3 without diagnosis and without line items; T4 with non-zero balance; R2 with a line item and with a prescription.
+- [x] A theory over all 49 (from, to) pairs confirms that exactly the 13 listed ones are accepted and the other 36 give "not listed", including every transition out of `Closed` and `Cancelled`.
+- [x] `VetClinic.Domain.csproj` still has no package or project references.
 
 ### Increment 9: Booking and scheduling API
 - **Status:** pending

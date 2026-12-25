@@ -202,3 +202,24 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - Pickers for line items (15) and prescriptions (16) use `GET /api/services?active=true` and `GET /api/medications?active=true`. The server must still refuse inactive items (`IsActive`).
   - `useServices` and `useMedications` load all items, including inactive ones. Give the pickers their own query under the same key prefix, so that a change in the price list refreshes them.
   - `ActivationAction` holds the inline confirmation; move it to `shared/ui` when deletion (13) or employee deactivation (20) needs one.
+
+## Increment 8: Appointment state machine
+
+- **Date:** 2026-12-25
+- **Result:** completed
+- **Built:** in `Domain/Appointments`: `AppointmentStatus` (eight statuses), `AppointmentStateMachine` with `Check` (decides about one transition) and `GetAvailable` (transitions of a user from a status), and their types `TransitionActor`, `TransitionFacts`, `TransitionResult`, `TransitionOutcome`, `GuardFailure` and `AvailableTransition`. No endpoints, tables or screens.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 196 passed, Integration 247 passed, 0 failed, 0 skipped (before: 74 and 247). `dotnet build --no-incremental`: 0 warnings, 0 errors. No new packages. The frontend was not changed or run.
+- **Criteria:** the tests are in `AppointmentStateMachineTests`.
+  - Success of each edge: `Listed_edge_is_allowed_for_its_actor_when_its_guards_are_met` (13 cases).
+  - Guards: `Edge_is_forbidden_for_every_other_actor` (13 edges, three other actors each), `Missing_or_blank_reason_is_refused` (T6, T8, T9, R1 to R4), `T3_without_a_diagnosis_or_a_line_item_fails_its_guard`, `T4_with_a_balance_other_than_zero_fails_its_guard`, `R2_with_a_line_item_or_a_prescription_fails_its_guard`.
+  - All pairs: `Only_the_listed_pairs_are_accepted` passes for 64 pairs, not the 49 of the plan (see below): 13 are accepted and 51 are not listed, including all 16 out of `Closed` and `Cancelled`.
+  - References: `VetClinic.Domain.csproj` has no package, project or framework reference, and `DomainDependencyTests` passes.
+- **Manual checks:** none
+- **Decisions and deviations:**
+  - The plan says seven statuses, 49 pairs and 36 unlisted ones. `TASK.md` section 5 has eight statuses, so there are 64 pairs and 51 unlisted ones. `TASK.md` was followed. The criterion was ticked for all pairs; its text in the plan is unchanged and needs a correction.
+  - `GetAvailable` does not apply the data guards. A user is offered T3 without a diagnosis, for example, and learns from the refusal what is missing, as increment 12 shows guard failures from problem details.
+  - When a data guard fails, the result lists every failure, not only the first.
+  - Any balance other than zero fails T4, also a negative one.
+- **For later increments:**
+  - Increment 11 maps `TransitionOutcome`: `NotListed` 409, `Forbidden` 403, `ReasonRequired` 400, `GuardFailed` 409. The messages for `GuardFailure` are to be written there. `Check` already runs its checks in that order.
+  - Pass the stored diagnosis as it is; the state machine treats blank text as missing. `assignedVeterinarianId` is the employee ID, not the user ID.
