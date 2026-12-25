@@ -1,3 +1,4 @@
+using VetClinic.Application.Appointments;
 using VetClinic.Application.Auth;
 using VetClinic.Application.Catalog;
 using VetClinic.Application.Employees;
@@ -42,6 +43,9 @@ builder.Services.AddScoped<GetMedicationHandler>();
 builder.Services.AddScoped<CreateMedicationHandler>();
 builder.Services.AddScoped<UpdateMedicationHandler>();
 builder.Services.AddScoped<SetMedicationActiveHandler>();
+builder.Services.AddScoped<GetAppointmentHandler>();
+builder.Services.AddScoped<BookAppointmentHandler>();
+builder.Services.AddScoped<RescheduleAppointmentHandler>();
 
 var app = builder.Build();
 
@@ -61,6 +65,7 @@ app.MapOwnerEndpoints();
 app.MapPetEndpoints();
 app.MapServiceEndpoints();
 app.MapMedicationEndpoints();
+app.MapAppointmentEndpoints();
 
 if (app.Environment.IsDevelopment())
 {

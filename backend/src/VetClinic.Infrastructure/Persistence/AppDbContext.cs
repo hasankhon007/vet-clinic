@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VetClinic.Domain.Appointments;
 using VetClinic.Domain.Catalog;
 using VetClinic.Domain.Owners;
 using VetClinic.Domain.Pets;
@@ -20,10 +21,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<Medication> Medications => Set<Medication>();
 
+    public DbSet<Appointment> Appointments => Set<Appointment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Needed by the index that serves the partial name search of pets.
         modelBuilder.HasPostgresExtension("pg_trgm");
+        // Needed by the constraint that keeps the appointments of a veterinarian apart (BR-4).
+        modelBuilder.HasPostgresExtension("btree_gist");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
     }
 }

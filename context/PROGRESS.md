@@ -223,3 +223,34 @@ What each increment really built, with its test results. `context/PLAN.md` holds
 - **For later increments:**
   - Increment 11 maps `TransitionOutcome`: `NotListed` 409, `Forbidden` 403, `ReasonRequired` 400, `GuardFailed` 409. The messages for `GuardFailure` are to be written there. `Check` already runs its checks in that order.
   - Pass the stored diagnosis as it is; the state machine treats blank text as missing. `assignedVeterinarianId` is the employee ID, not the user ID.
+
+## Increment 9: Booking and scheduling API
+
+- **Date:** 2026-12-25
+- **Result:** completed
+- **Built:**
+  - Domain: `Appointments/Appointment` (`Reschedule`, `MayBeRescheduled`, `MayMoveTo`, `MayStartAt`, `IsValidDuration`) with all fields of `TASK.md` section 3. Table `Appointments`, migration `AddAppointments`: extension `btree_gist`, exclusion constraint `EX_Appointments_NoOverlap` (added with SQL), indexes on pet, veterinarian and administrator.
+  - Endpoints: `GET /api/appointments/{id}` for staff; `POST /api/appointments` (`{ petId, veterinarianId, startTime, durationMinutes, complaint }`, 201) and `PUT /api/appointments/{id}` (the same without `petId`) for administrators. Responses: `{ id, petId, petName, veterinarianId, veterinarianName, administratorId, administratorName, startTime, durationMinutes, endTime, complaint, status }`.
+  - Application `Appointments` (one handler per use case, `IAppointmentStore`) and `Transactions/ITransactionRunner`; `IEmployeeStore.LockAsync`. Infrastructure: `AppointmentStore`, `TransactionRunner`. README updated. No screens.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 207 passed, Integration 308 passed, 0 failed, 0 skipped, three runs in a row (before: 196 and 247). `dotnet build --no-incremental`: 0 warnings, 0 errors. No new packages. The frontend was not changed or run.
+- **Criteria:** the tests are in `AppointmentApiTests`.
+  - Scheduling rules: `Overlap_returns_409_on_booking_and_rescheduling_and_changes_nothing`, `Appointments_back_to_back_are_booked_and_rescheduled`, `Cancelled_appointment_does_not_block_its_slot`, `Appointment_may_start_now_but_not_a_second_earlier`, `Omitted_duration_gives_30_minutes`, `Changing_time_duration_veterinarian_or_complaint_outside_Scheduled_returns_409` (seven statuses), `Only_an_administrator_may_book_and_reschedule`.
+  - Invalid input: `Missing_or_invalid_field_returns_400_naming_it_on_booking_and_rescheduling` (duration 0 and -1, start in the past), `Assignee_who_is_not_a_veterinarian_returns_400_on_booking_and_rescheduling`, `Start_that_has_passed_can_be_kept_but_not_moved_within_the_past`. Each compares the appointment before and after.
+  - Deactivated veterinarian: `Deactivated_veterinarian_returns_409_on_booking_and_rescheduling`, `Rescheduling_that_keeps_a_deactivated_veterinarian_returns_409`. `Booking_and_rescheduling_wait_for_a_deactivation_in_progress` failed with the row lock temporarily removed.
+  - Parallel requests: `Two_parallel_requests_for_one_slot_book_one_appointment`. It and the overlap tests failed with the constraint temporarily disabled.
+- **Manual checks:** none
+- **Decisions and deviations:**
+  - Only the database constraint decides about overlaps; there is no second check in code. Its violation becomes the 409.
+  - `startTime` must be ISO 8601 with an offset or `Z`. Without one it returns 400, as it would otherwise be read in the time zone of the server.
+  - The complaint is required, at most 2000 characters, as `TASK.md` does not mark it optional.
+  - The default of 30 minutes applies to booking only. A `PUT` without a duration returns 400, so that leaving it out cannot shorten an appointment. There is no maximum duration.
+  - An unknown pet or a wrong assignee returns 400; a deleted pet returns 409, following A19. An appointment that is not `Scheduled` returns 409 before its input is checked.
+  - The responsible administrator is stored as an employee ID, like the veterinarian, and does not change when another administrator reschedules.
+  - Rescheduling locks the current veterinarian as well as the new one, in ID order. Otherwise two appointments that swap veterinarians at the same time can deadlock.
+  - The weight column is `numeric(8,3)`, in kilograms, as `TASK.md` gives no unit. The four medical fields are stored but not in the response yet.
+  - `FixedClock` moved from `AuthTests` to its own file; no assertion changed.
+- **For later increments:**
+  - A command that changes an appointment runs inside `ITransactionRunner.RunAsync` and starts with `IAppointmentStore.LockAsync`. Employees are locked after the appointment, with `IEmployeeStore.LockAsync`.
+  - Increment 11: a status change makes PostgreSQL check the overlap constraint again. Locking the veterinarian after the appointment keeps it from deadlocking with a simultaneous booking.
+  - Increment 13 must lock the pet row in `BookAppointmentHandler`, which now only reads it.
+  - Test helpers: `ApiFixture.CreateAppointmentAsync(status, veterinarianId, startTime)`, `CreateVeterinarianAsync()` and `CreatePetAsync()`. `FixedTimeApi` (a class fixture) is the API with its clock at 2030-01-07 09:00 UTC.

@@ -1,11 +1,16 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
 using VetClinic.Application.Auth;
+using VetClinic.Domain.Appointments;
+using VetClinic.Domain.Owners;
+using VetClinic.Domain.Pets;
 using VetClinic.Domain.Users;
 using VetClinic.Infrastructure.Persistence;
 using VetClinic.Infrastructure.Persistence.Seeding;
@@ -71,6 +76,58 @@ public sealed class ApiFixture : IAsyncLifetime
 
         await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
         return user;
+    }
+
+    /// <summary>Stores a new veterinarian and returns the employee ID.</summary>
+    public async Task<Guid> CreateVeterinarianAsync()
+    {
+        var user = await CreateUserAsync(Role.Veterinarian);
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await dbContext.Employees.Where(employee => employee.UserId == user.Id)
+            .Select(employee => employee.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Stores a new pet with a new owner.</summary>
+    public async Task<Pet> CreatePetAsync()
+    {
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        // Random, because the database is shared by the whole run and the number must be unique.
+        var phone = "+1" + Random.Shared.NextInt64(1_000_000_000, 10_000_000_000).ToString(CultureInfo.InvariantCulture);
+        var owner = new Owner($"Owner {phone}", phone);
+        var pet = new Pet(owner.Id, "Rex", Species.Dog, "Beagle", Sex.Male, new DateOnly(2020, 5, 17), "Brown");
+        dbContext.Owners.Add(owner);
+        dbContext.Pets.Add(pet);
+        await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return pet;
+    }
+
+    /// <summary>
+    /// Stores an appointment of a new pet in any status, without the transitions that would lead there. It may start
+    /// in the past. The seeded administrator is responsible for it.
+    /// </summary>
+    public async Task<Guid> CreateAppointmentAsync(
+        AppointmentStatus status, Guid veterinarianId, DateTimeOffset startTime, int durationMinutes = 30)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var pet = await CreatePetAsync();
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var administratorId = await (
+            from employee in dbContext.Employees
+            join user in dbContext.Users on employee.UserId equals user.Id
+            where user.Email == DevelopmentAccounts.AdministratorEmail
+            select employee.Id).SingleAsync(cancellationToken);
+
+        var appointment = new Appointment(
+            pet.Id, veterinarianId, administratorId, startTime, durationMinutes, "Limping", now: startTime);
+        dbContext.Appointments.Add(appointment);
+        // The status is part of the overlap rule, so it is set before the row is written.
+        dbContext.Entry(appointment).Property(stored => stored.Status).CurrentValue = status;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return appointment.Id;
     }
 
     public async ValueTask InitializeAsync()

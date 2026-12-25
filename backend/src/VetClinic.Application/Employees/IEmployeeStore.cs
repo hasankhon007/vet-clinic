@@ -14,6 +14,12 @@ public interface IEmployeeStore
     /// <summary>The employee to change. <see cref="SaveChangesAsync"/> stores the changes.</summary>
     Task<Employee?> FindAsync(Guid employeeId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The employees with these IDs, with their rows locked until the transaction ends. Unknown IDs are left out.
+    /// To be called inside <see cref="Transactions.ITransactionRunner"/>.
+    /// </summary>
+    Task<IReadOnlyList<Employee>> LockAsync(Guid[] employeeIds, CancellationToken cancellationToken);
+
     /// <param name="email">The address in its stored form.</param>
     Task<bool> IsEmailInUseAsync(string email, CancellationToken cancellationToken);
 

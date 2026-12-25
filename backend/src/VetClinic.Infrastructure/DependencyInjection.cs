@@ -3,11 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
+using VetClinic.Application.Appointments;
 using VetClinic.Application.Auth;
 using VetClinic.Application.Catalog;
 using VetClinic.Application.Employees;
 using VetClinic.Application.Owners;
 using VetClinic.Application.Pets;
+using VetClinic.Application.Transactions;
 using VetClinic.Infrastructure.Auth;
 using VetClinic.Infrastructure.Persistence;
 using VetClinic.Infrastructure.Persistence.Seeding;
@@ -35,6 +37,8 @@ public static class DependencyInjection
         services.AddScoped<IPetStore, PetStore>();
         services.AddScoped<IServiceStore, ServiceStore>();
         services.AddScoped<IMedicationStore, MedicationStore>();
+        services.AddScoped<IAppointmentStore, AppointmentStore>();
+        services.AddScoped<ITransactionRunner, TransactionRunner>();
         services.AddScoped<DevelopmentSeeder>();
         services.AddJwtAuthentication(JwtSettings.From(configuration));
 

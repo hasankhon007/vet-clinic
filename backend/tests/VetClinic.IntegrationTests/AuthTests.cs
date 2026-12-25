@@ -204,9 +204,4 @@ public class AuthTests(ApiFixture api)
             return inner.Matches(passwordHash, password);
         }
     }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }

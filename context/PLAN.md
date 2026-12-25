@@ -80,7 +80,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 6 | Pet management and search | 5 | completed |
 | 7 | Price list: services and medications | 3 | completed |
 | 8 | Appointment state machine | 1 | completed |
-| 9 | Booking and scheduling API | 4, 6, 8 | pending |
+| 9 | Booking and scheduling API | 4, 6, 8 | completed |
 | 10 | Appointments table and booking screens | 9 | pending |
 | 11 | Transition API and audit log | 9 | pending |
 | 12 | Appointment page: status actions and audit view | 10, 11 | pending |
@@ -297,7 +297,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] `VetClinic.Domain.csproj` still has no package or project references.
 
 ### Increment 9: Booking and scheduling API
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 4, 6, 8
 - **Covers:** BR-4, BR-5, BR-18, BR-20, AC-9
 
@@ -317,10 +317,10 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `Appointment` entity and endpoints, the row-locking pattern, test helper that creates an appointment in any status.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: overlap returns 409 for create and reschedule; a booking starting exactly when another ends succeeds; a `Cancelled` appointment does not block its slot; a past start returns 400; omitted duration gives 30 minutes; changing time, duration or veterinarian outside `Scheduled` returns 409; veterinarian writes return 403.
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing, for create and for reschedule: a zero or negative duration returns 400; an assignee who is not a veterinarian returns 400. A reschedule that moves the start into the past returns 400. Each rejected reschedule leaves the appointment unchanged.
-- [ ] Tests set a veterinarian's active flag to false directly in the database and show that create and reschedule to that veterinarian return 409.
-- [ ] A test sends two parallel requests for the same slot: exactly one returns 201, the other 409, and one row exists.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: overlap returns 409 for create and reschedule; a booking starting exactly when another ends succeeds; a `Cancelled` appointment does not block its slot; a past start returns 400; omitted duration gives 30 minutes; changing time, duration or veterinarian outside `Scheduled` returns 409; veterinarian writes return 403.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing, for create and for reschedule: a zero or negative duration returns 400; an assignee who is not a veterinarian returns 400. A reschedule that moves the start into the past returns 400. Each rejected reschedule leaves the appointment unchanged.
+- [x] Tests set a veterinarian's active flag to false directly in the database and show that create and reschedule to that veterinarian return 409.
+- [x] A test sends two parallel requests for the same slot: exactly one returns 201, the other 409, and one row exists.
 
 ### Increment 10: Appointments table and booking screens
 - **Status:** pending
