@@ -280,7 +280,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Goal:** One Domain component holds every transition rule from section 5 of `TASK.md`, fully unit tested.
 
 **In scope:**
-- `AppointmentStatus` with the seven statuses.
+- `AppointmentStatus` with the eight statuses.
 - State machine as described in Architecture decisions: the 13 edges, permitted actor per edge (assigned veterinarian or administrator), reason requirement, data guards of T3, T4 and R2, typed results (not listed, forbidden, reason required, guard failed, allowed), and a query for the edges available to an actor.
 - A blank or whitespace reason or diagnosis counts as missing.
 
@@ -293,7 +293,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Completion criteria:**
 - [x] `dotnet test backend/VetClinic.slnx` passes with a success test for each of the 13 edges.
 - [x] Each guard has a failing test: wrong actor for every edge; missing reason for T6, T8, T9, R1, R2, R3, R4; T3 without diagnosis and without line items; T4 with non-zero balance; R2 with a line item and with a prescription.
-- [x] A theory over all 49 (from, to) pairs confirms that exactly the 13 listed ones are accepted and the other 36 give "not listed", including every transition out of `Closed` and `Cancelled`.
+- [x] A theory over all 64 (from, to) pairs confirms that exactly the 13 listed ones are accepted and the other 51 give "not listed", including every transition out of `Closed` and `Cancelled`.
 - [x] `VetClinic.Domain.csproj` still has no package or project references.
 
 ### Increment 9: Booking and scheduling API
@@ -696,3 +696,4 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 2026-12-22 | Documented how local environment variables reach the API and added the step to the run criterion (increment 1) and the clean-checkout check | F8 (second review) |
 | 2026-12-22 | Renumbered so the release check is last: employee deactivation 21 is now 20, pet owner screens 20 is now 21 and depends on 19 and 20. Increments 1 to 19 keep their numbers. Numbers in earlier rows are the old ones | F9 (second review) |
 | 2026-12-23 | Added BR-21 (pet date of birth not later than today in the clinic time zone) to increment 10, with a completion criterion and coverage row | New requirement from the user |
+| 2026-12-25 | Corrected the counts in increment 8: eight statuses, 64 pairs and 51 unlisted pairs | `TASK.md` section 5 has eight statuses; found while implementing increment 8 |
