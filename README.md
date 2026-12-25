@@ -2,7 +2,7 @@
 
 Web application for running a veterinary clinic: owners, pets, appointments, prescriptions and payments.
 
-Current state: users sign in through the UI and see the navigation of their role, and the API enforces the roles. An administrator manages employees and their login accounts, manages owners, including their logins, and adds pets to them. Veterinarians find and read owners and pets. The pages of the other clinic features are placeholders.
+Current state: users sign in through the UI and see the navigation of their role, and the API enforces the roles. An administrator manages employees and their login accounts, manages owners, including their logins, adds pets to them, and maintains the price list of services and medications. Veterinarians find and read owners and pets and read the price list. The pages of the other clinic features are placeholders.
 
 ## Stack
 

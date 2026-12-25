@@ -1,4 +1,5 @@
 using VetClinic.Application.Auth;
+using VetClinic.Application.Catalog;
 using VetClinic.Application.Employees;
 using VetClinic.Application.Owners;
 using VetClinic.Application.Pets;
@@ -31,6 +32,16 @@ builder.Services.AddScoped<SearchPetsHandler>();
 builder.Services.AddScoped<GetPetHandler>();
 builder.Services.AddScoped<CreatePetHandler>();
 builder.Services.AddScoped<UpdatePetHandler>();
+builder.Services.AddScoped<ListServicesHandler>();
+builder.Services.AddScoped<GetServiceHandler>();
+builder.Services.AddScoped<CreateServiceHandler>();
+builder.Services.AddScoped<UpdateServiceHandler>();
+builder.Services.AddScoped<SetServiceActiveHandler>();
+builder.Services.AddScoped<ListMedicationsHandler>();
+builder.Services.AddScoped<GetMedicationHandler>();
+builder.Services.AddScoped<CreateMedicationHandler>();
+builder.Services.AddScoped<UpdateMedicationHandler>();
+builder.Services.AddScoped<SetMedicationActiveHandler>();
 
 var app = builder.Build();
 
@@ -48,6 +59,8 @@ app.MapAuthEndpoints();
 app.MapEmployeeEndpoints();
 app.MapOwnerEndpoints();
 app.MapPetEndpoints();
+app.MapServiceEndpoints();
+app.MapMedicationEndpoints();
 
 if (app.Environment.IsDevelopment())
 {

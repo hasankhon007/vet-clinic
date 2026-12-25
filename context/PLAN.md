@@ -78,7 +78,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 4 | Employee management | 3 | completed |
 | 5 | Owner management and search | 3 | completed |
 | 6 | Pet management and search | 5 | completed |
-| 7 | Price list: services and medications | 3 | pending |
+| 7 | Price list: services and medications | 3 | completed |
 | 8 | Appointment state machine | 1 | pending |
 | 9 | Booking and scheduling API | 4, 6, 8 | pending |
 | 10 | Appointments table and booking screens | 9 | pending |
@@ -250,7 +250,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] In the UI an administrator adds a pet to an owner and finds it by part of its name.
 
 ### Increment 7: Price list: services and medications
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 3
 - **Covers:** BR-10, BR-17, BR-18
 
@@ -268,9 +268,9 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `Service`, `Medication`, active-only list endpoints.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: duplicate code or SKU returns 409; a price with three decimals or below zero returns 400; a deactivated item is missing from the active-only list and still readable by ID; no `DELETE` route exists; veterinarian writes return 403.
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing, for both services and medications: an update is returned by a following get; changing the code or SKU to one already in use returns 409; saving an item with its own unchanged code or SKU succeeds; a reactivated item is back in the active-only list.
-- [ ] `npm --prefix frontend test` passes with a test of a price list form, deactivation and reactivation.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: duplicate code or SKU returns 409; a price with three decimals or below zero returns 400; a deactivated item is missing from the active-only list and still readable by ID; no `DELETE` route exists; veterinarian writes return 403.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing, for both services and medications: an update is returned by a following get; changing the code or SKU to one already in use returns 409; saving an item with its own unchanged code or SKU succeeds; a reactivated item is back in the active-only list.
+- [x] `npm --prefix frontend test` passes with a test of a price list form, deactivation and reactivation.
 
 ### Increment 8: Appointment state machine
 - **Status:** pending

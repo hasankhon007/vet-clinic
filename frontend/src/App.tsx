@@ -4,6 +4,12 @@ import { Route, Routes } from 'react-router'
 import { RequireRole } from './features/auth/RequireRole'
 import { RequireSession } from './features/auth/RequireSession'
 import { SignInPage } from './features/auth/SignInPage'
+import { EditMedicationPage } from './features/catalog/EditMedicationPage'
+import { EditServicePage } from './features/catalog/EditServicePage'
+import { MedicationListPage } from './features/catalog/MedicationListPage'
+import { NewMedicationPage } from './features/catalog/NewMedicationPage'
+import { NewServicePage } from './features/catalog/NewServicePage'
+import { ServiceListPage } from './features/catalog/ServiceListPage'
 import { EditEmployeePage } from './features/employees/EditEmployeePage'
 import { EmployeeListPage } from './features/employees/EmployeeListPage'
 import { NewEmployeePage } from './features/employees/NewEmployeePage'
@@ -26,6 +32,8 @@ const pageElements: Record<string, ReactNode> = {
   '/owners': <OwnerListPage />,
   '/pets': <PetListPage />,
   '/employees': <EmployeeListPage />,
+  '/services': <ServiceListPage />,
+  '/medications': <MedicationListPage />,
 }
 
 export default function App() {
@@ -119,6 +127,38 @@ export default function App() {
           element={
             <RequireRole roles={['Administrator']}>
               <EditPetPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/services/new"
+          element={
+            <RequireRole roles={['Administrator']}>
+              <NewServicePage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/services/:id/edit"
+          element={
+            <RequireRole roles={['Administrator']}>
+              <EditServicePage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/medications/new"
+          element={
+            <RequireRole roles={['Administrator']}>
+              <NewMedicationPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/medications/:id/edit"
+          element={
+            <RequireRole roles={['Administrator']}>
+              <EditMedicationPage />
             </RequireRole>
           }
         />

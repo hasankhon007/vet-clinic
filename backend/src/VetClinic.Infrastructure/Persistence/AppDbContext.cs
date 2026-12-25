@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VetClinic.Domain.Catalog;
 using VetClinic.Domain.Owners;
 using VetClinic.Domain.Pets;
 using VetClinic.Domain.Users;
@@ -14,6 +15,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Owner> Owners => Set<Owner>();
 
     public DbSet<Pet> Pets => Set<Pet>();
+
+    public DbSet<Service> Services => Set<Service>();
+
+    public DbSet<Medication> Medications => Set<Medication>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

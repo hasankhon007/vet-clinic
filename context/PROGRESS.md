@@ -175,3 +175,30 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - Nothing sets `Pet.DeletedAt` yet. Increment 13 must leave deleted pets out of `PetStore.SearchAsync` (search and owner page), mark them in the response of get, answer 409 to update, and refuse a pet for a deleted owner (`PetStore.OwnerExistsAsync` and `CreatePetHandler`).
   - The booking pet search (10) can use `GET /api/pets?search=`; the response has `ownerName`.
   - Increment 18 adds history to `PetDetailPage`; `LoadedPet` handles its loading and error states.
+
+## Increment 7: Price list: services and medications
+
+- **Date:** 2026-12-25
+- **Result:** completed. A first attempt on the same day was blocked before any code was written, because the Docker daemon was not running and all integration tests failed. The user started Docker and the increment was run again from the beginning.
+- **Built:**
+  - Domain `Catalog`: `Service`, `Medication` (`Update`, `Activate`, `Deactivate`), `ServiceCategory` (Examination, Vaccination, Diagnostics, Surgery, Other), `Price.IsValid` (BR-10) and `CatalogCode.Normalize`. Tables `Services` (unique `IX_Services_Code`) and `Medications` (unique `IX_Medications_Sku`), prices `numeric(12,2)`, migration `AddPriceList`.
+  - Endpoints for staff: `GET /api/services?active=` and `GET /api/services/{id}`; for administrators: `POST /api/services` (201), `PUT /api/services/{id}`, `POST /api/services/{id}/activate` and `/deactivate` (200, no body needed). The same six under `/api/medications`. Without `active` the list has all items.
+  - Bodies: service `{ code, name, category, durationMinutes, price }`, medication `{ sku, name, dosageForm, purchasePrice, salePrice }`. Responses add `id` and `isActive`.
+  - Application `Catalog` (one handler per use case, `IServiceStore`, `IMedicationStore`), `Infrastructure/Persistence/ServiceStore` and `MedicationStore`.
+  - UI: `features/catalog` with the lists (`/services`, `/medications`), new (`/new`) and edit (`/:id/edit`) forms, and activation with a confirmation before deactivating. README updated.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 74 passed, Integration 247 passed, 0 failed, 0 skipped (before: 47 and 165). `npm --prefix frontend test`: 74 passed, 0 failed, 0 skipped (before: 50). `dotnet build --no-incremental`: 0 warnings, 0 errors. Frontend lint and build succeeded. No new packages.
+- **Criteria:** the tests are in `ServiceApiTests` and `MedicationApiTests`, which have the same cases.
+  - Refusals and deactivation: `Code_of_another_service_returns_409_and_creates_nothing` and `Sku_of_another_medication_...`; `Missing_or_invalid_field_returns_400_naming_it_on_create_and_update` (prices 10.005, 0.001 and -0.01); `Deactivated_..._leaves_the_active_list_stays_readable_and_can_be_reactivated`; `No_delete_route_exists`; `Only_an_administrator_may_change_...` (veterinarian 403 on create, update, activate and deactivate).
+  - Update and reactivation: `Updated_fields_are_returned_by_a_following_get_and_the_active_flag_stays`, `Changing_the_..._to_one_already_in_use_returns_409_and_changes_nothing`, `Saving_a_..._with_its_own_unchanged_..._succeeds`, and the deactivation test above for the reactivated item.
+  - Frontend: `catalog.test.tsx`, for both lists: `creates an item, which then appears in the list`, `edits an item in a form filled with its values`, `deactivates an item only after a confirmation, and activates it again`.
+  - Also, with a throwaway database, create, duplicate, invalid, deactivate, active-only list, get and DELETE (405) requests were sent through the Vite proxy to the running API. The pages were not tried in a browser.
+- **Manual checks:** sign in at `http://localhost:5173` as `admin@vetclinic.local`, open Services, create one, edit its price, deactivate it (cancel once first) and activate it again; do the same under Medications. As `vet@vetclinic.local`, check that both lists can be read and nothing can be changed.
+- **Decisions and deviations:**
+  - Codes and SKUs are trimmed and stored in upper case, at most 50 characters, so letter case does not make two items of one. An inactive item keeps its code. A service and a medication may share one.
+  - All fields are required. A price of zero is allowed. The duration is in whole minutes, above zero. Name and dosage form allow up to 200 characters.
+  - The sale price may be lower than the purchase price, as no requirement forbids it.
+  - The lists in the UI show all items with their status; the `active` filter is only in the API. The lists are not paginated, as neither `TASK.md` nor the plan asks for it.
+- **For later increments:**
+  - Pickers for line items (15) and prescriptions (16) use `GET /api/services?active=true` and `GET /api/medications?active=true`. The server must still refuse inactive items (`IsActive`).
+  - `useServices` and `useMedications` load all items, including inactive ones. Give the pickers their own query under the same key prefix, so that a change in the price list refreshes them.
+  - `ActivationAction` holds the inline confirmation; move it to `shared/ui` when deletion (13) or employee deactivation (20) needs one.
