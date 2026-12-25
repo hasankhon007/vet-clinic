@@ -23,7 +23,7 @@ paths:
 - Use async methods and pass the `CancellationToken` through.
 - Use no-tracking projections for reads. Paginate only the lists for which `TASK.md` or the plan requires pagination, and do it in the database.
 - Save a change and its audit entry in the same transaction.
-- Protect uniqueness and overlap rules in the database as well as in code, because two requests can arrive together.
+- Enforce uniqueness and overlap rules with a database constraint, because two requests can arrive together. Turn the violation into a 409. An extra check in code is optional.
 - Change the schema only with an EF Core migration. Never edit a migration that is already committed.
 
 ## Security and errors
