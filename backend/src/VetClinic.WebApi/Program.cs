@@ -43,6 +43,7 @@ builder.Services.AddScoped<GetMedicationHandler>();
 builder.Services.AddScoped<CreateMedicationHandler>();
 builder.Services.AddScoped<UpdateMedicationHandler>();
 builder.Services.AddScoped<SetMedicationActiveHandler>();
+builder.Services.AddScoped<ListAppointmentsHandler>();
 builder.Services.AddScoped<GetAppointmentHandler>();
 builder.Services.AddScoped<BookAppointmentHandler>();
 builder.Services.AddScoped<RescheduleAppointmentHandler>();

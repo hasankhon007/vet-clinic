@@ -254,3 +254,35 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - Increment 11: a status change makes PostgreSQL check the overlap constraint again. Locking the veterinarian after the appointment keeps it from deadlocking with a simultaneous booking.
   - Increment 13 must lock the pet row in `BookAppointmentHandler`, which now only reads it.
   - Test helpers: `ApiFixture.CreateAppointmentAsync(status, veterinarianId, startTime)`, `CreateVeterinarianAsync()` and `CreatePetAsync()`. `FixedTimeApi` (a class fixture) is the API with its clock at 2030-01-07 09:00 UTC.
+
+## Increment 10: Appointments table and booking screens
+
+- **Date:** 2026-12-26
+- **Result:** completed
+- **Built:**
+  - Endpoint for staff: `GET /api/appointments?status=&from=&to=&veterinarianId=&petId=&page=&pageSize=`, ordered by start, answering `{ items, page, pageSize, totalCount }`. `ListAppointmentsHandler`, `IAppointmentStore.ListAsync`. No schema change and no migration.
+  - `Domain/Clinic/ClinicTimeZone` (calendar date of a moment, UTC start of a date), set by `Clinic__TimeZone` (default `Asia/Tashkent`). `GET /api/auth/me` now has `timeZone`; appointment responses have `canBeRescheduled`.
+  - BR-21: `Pet.MayBeBornOn`; creating or updating a pet with a later date of birth returns 400 on `dateOfBirth`.
+  - UI: `features/appointments` with the table (`/appointments`), booking (`/appointments/new`), the read-only page (`/appointments/:id`) and rescheduling (`/appointments/:id/edit`); `PetPicker`; `shared/clinicTime.ts` (formats and reads clinic time), `shared/ui/TextAreaField`, `useClinicTimeZone`. README and `.env.example` updated.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 218 passed, Integration 334 passed, 0 failed, 0 skipped (before: 207 and 308). `npm --prefix frontend test`: 95 passed, 0 failed, 0 skipped (before: 74), also with `TZ=Pacific/Auckland` and `TZ=Asia/Tashkent`. `dotnet build --no-incremental`: 0 warnings, 0 errors. Frontend lint and build succeeded. No new packages.
+- **Criteria:**
+  - Filters and paging: in `AppointmentListApiTests`, `Status_filter_...`, `Veterinarian_filter_...`, `Pet_filter_...`, `Filters_are_combined`, `Pages_split_the_list_and_keep_the_total_count`; the date filter below.
+  - Date range: `Date_range_includes_both_dates_in_the_clinic_time_zone`.
+  - Browser time zone: `appointments.test.tsx` runs with `TZ=America/New_York` (checked by `runs in a browser time zone other than the clinic one`); `shows times in the clinic time zone in the table and on the page`, `books with 30 minutes, ...` and `is filled with the current values and submits the changed ones in clinic time`.
+  - Filters, paging, overlap: `sends every filter with the request and can remove them`, `moves between pages and returns to the first one when a filter changes`, `shows that the slot is taken and keeps the entered values`.
+  - Reschedule form: group `reschedule form`.
+  - UI booking: `books with 30 minutes, after which the appointment is found by filtering on the pet`, and a successful build. With a throwaway database, book (201), overlap (409) and the list filtered by pet and date (one result) were also sent through the Vite proxy to the running API. Not tried in a browser.
+  - Date of birth: `PetApiTests.Date_of_birth_after_today_in_the_clinic_time_zone_returns_400_and_today_is_accepted`, with a clock at which the UTC date is still the day before.
+- **Manual checks:** sign in at `http://localhost:5173` as `admin@vetclinic.local`, open Appointments and choose Book appointment; find a pet, pick a veterinarian and a start, book, and check that the page shows the entered time. Go to Appointments, filter by that pet, then by status and dates. Reschedule it, and try to book the same slot again. As `vet@vetclinic.local`, check that the table and page can be read and there is nothing to book or change.
+- **Decisions and deviations:**
+  - The page size is 20 by default and at most 100; a larger one returns 400. The UI has no page size choice. The status filter takes one status.
+  - The response says whether the appointment may be rescheduled, so that the UI does not repeat BR-5.
+  - `Pet` now takes today's date in its constructor and `Update`, so that the entity enforces BR-21. Existing tests were adjusted to the new signature and response field; no assertion was removed.
+  - `ClinicTimeZone` is in Domain, so that it has unit tests. The API does not start with an unknown or non-IANA zone.
+  - The reschedule form sends an untouched start exactly as stored, so that saving does not move it (A6).
+  - In a zone with daylight saving, a time that the clocks skip is shifted by the UI, not refused. `Asia/Tashkent` has none.
+- **For later increments:**
+  - Show every time with `formatDateTime(moment, useClinicTimeZone())`. Tests must give `timeZone` in the faked `GET /api/auth/me` when a page shows times.
+  - Increment 11 adds the available transitions to `AppointmentDetails`; the list and the page share it and its projection `AppointmentStore.Details`.
+  - Increment 12 adds status actions and the audit log to `AppointmentPage`; invalidate `appointmentsKey` after a change.
+  - Increment 13: `PetPicker` uses the pet search, so deleted pets leave it once the search leaves them out.

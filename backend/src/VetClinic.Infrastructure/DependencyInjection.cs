@@ -10,6 +10,7 @@ using VetClinic.Application.Employees;
 using VetClinic.Application.Owners;
 using VetClinic.Application.Pets;
 using VetClinic.Application.Transactions;
+using VetClinic.Domain.Clinic;
 using VetClinic.Infrastructure.Auth;
 using VetClinic.Infrastructure.Persistence;
 using VetClinic.Infrastructure.Persistence.Seeding;
@@ -29,6 +30,7 @@ public static class DependencyInjection
                 $"The database connection string is missing. Set the ConnectionStrings__{ConnectionStringName} environment variable (see .env.example).");
         }
 
+        services.AddSingleton(ReadClinicTimeZone(configuration));
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>();
         services.AddScoped<IUserAccounts, UserAccounts>();
@@ -43,6 +45,21 @@ public static class DependencyInjection
         services.AddJwtAuthentication(JwtSettings.From(configuration));
 
         return services;
+    }
+
+    private static ClinicTimeZone ReadClinicTimeZone(IConfiguration configuration)
+    {
+        var id = configuration["Clinic:TimeZone"];
+        try
+        {
+            return new ClinicTimeZone(string.IsNullOrWhiteSpace(id) ? ClinicTimeZone.DefaultId : id);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new InvalidOperationException(
+                "The clinic time zone is invalid. Set the Clinic__TimeZone environment variable to an IANA time zone ID, such as Asia/Tashkent (see .env.example).",
+                exception);
+        }
     }
 
     public static async Task MigrateDatabaseAsync(this IServiceProvider services, CancellationToken cancellationToken = default)

@@ -10,6 +10,23 @@ public static class AppointmentEndpoints
         var reads = endpoints.MapGroup("/api/appointments").RequireAuthorization(Policies.Staff);
         var writes = endpoints.MapGroup("/api/appointments").RequireAuthorization(Policies.Administrator);
 
+        reads.MapGet("/", async (
+            string? status,
+            string? from,
+            string? to,
+            Guid? veterinarianId,
+            Guid? petId,
+            int? page,
+            int? pageSize,
+            ListAppointmentsHandler handler,
+            CancellationToken cancellationToken) =>
+        {
+            var query = new AppointmentQuery(status, from, to, veterinarianId, petId, page, pageSize);
+            var list = await handler.HandleAsync(query, cancellationToken);
+            return TypedResults.Ok(new AppointmentListResponse(
+                list.Items.Select(ToResponse).ToList(), list.Page, list.PageSize, list.TotalCount));
+        });
+
         reads.MapGet("/{id:guid}", async (
             Guid id, GetAppointmentHandler handler, CancellationToken cancellationToken) =>
             TypedResults.Ok(ToResponse(await handler.HandleAsync(id, cancellationToken))));
@@ -49,5 +66,6 @@ public static class AppointmentEndpoints
         appointment.DurationMinutes,
         appointment.EndTime,
         appointment.Complaint,
-        appointment.Status.ToString());
+        appointment.Status.ToString(),
+        appointment.CanBeRescheduled);
 }

@@ -97,7 +97,7 @@ public sealed class ApiFixture : IAsyncLifetime
         // Random, because the database is shared by the whole run and the number must be unique.
         var phone = "+1" + Random.Shared.NextInt64(1_000_000_000, 10_000_000_000).ToString(CultureInfo.InvariantCulture);
         var owner = new Owner($"Owner {phone}", phone);
-        var pet = new Pet(owner.Id, "Rex", Species.Dog, "Beagle", Sex.Male, new DateOnly(2020, 5, 17), "Brown");
+        var pet = new Pet(owner.Id, "Rex", Species.Dog, "Beagle", Sex.Male, new DateOnly(2020, 5, 17), "Brown", today: new DateOnly(2026, 1, 1));
         dbContext.Owners.Add(owner);
         dbContext.Pets.Add(pet);
         await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);

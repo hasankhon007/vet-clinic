@@ -1,6 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, type ReactNode } from 'react'
 import { Route, Routes } from 'react-router'
+import { AppointmentListPage } from './features/appointments/AppointmentListPage'
+import { AppointmentPage } from './features/appointments/AppointmentPage'
+import { EditAppointmentPage } from './features/appointments/EditAppointmentPage'
+import { NewAppointmentPage } from './features/appointments/NewAppointmentPage'
 import { RequireRole } from './features/auth/RequireRole'
 import { RequireSession } from './features/auth/RequireSession'
 import { SignInPage } from './features/auth/SignInPage'
@@ -29,6 +33,7 @@ import { getToken, subscribeToSession } from './shared/api/session'
 
 // The pages that are built. The others show a placeholder.
 const pageElements: Record<string, ReactNode> = {
+  '/appointments': <AppointmentListPage />,
   '/owners': <OwnerListPage />,
   '/pets': <PetListPage />,
   '/employees': <EmployeeListPage />,
@@ -66,6 +71,30 @@ export default function App() {
             }
           />
         ))}
+        <Route
+          path="/appointments/new"
+          element={
+            <RequireRole roles={['Administrator']}>
+              <NewAppointmentPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/appointments/:id"
+          element={
+            <RequireRole roles={['Administrator', 'Veterinarian']}>
+              <AppointmentPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/appointments/:id/edit"
+          element={
+            <RequireRole roles={['Administrator']}>
+              <EditAppointmentPage />
+            </RequireRole>
+          }
+        />
         <Route
           path="/employees/new"
           element={

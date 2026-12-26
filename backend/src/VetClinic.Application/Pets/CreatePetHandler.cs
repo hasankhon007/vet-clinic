@@ -1,19 +1,21 @@
 using VetClinic.Application.Errors;
+using VetClinic.Domain.Clinic;
 using VetClinic.Domain.Pets;
 
 namespace VetClinic.Application.Pets;
 
-public sealed class CreatePetHandler(IPetStore pets)
+public sealed class CreatePetHandler(IPetStore pets, ClinicTimeZone clinic, TimeProvider clock)
 {
     public async Task<PetDetails> HandleAsync(Guid? ownerId, PetFields input, CancellationToken cancellationToken)
     {
+        var today = clinic.DateOf(clock.GetUtcNow());
         var errors = new Dictionary<string, string[]>();
         if (ownerId is not { } owner || !await pets.OwnerExistsAsync(owner, cancellationToken))
         {
             errors["ownerId"] = ["Choose an existing owner."];
         }
 
-        var checkedPet = PetInput.Check(input, errors);
+        var checkedPet = PetInput.Check(input, today, errors);
         if (checkedPet is null || errors.Count > 0)
         {
             throw new ValidationException(errors);
@@ -34,6 +36,7 @@ public sealed class CreatePetHandler(IPetStore pets)
             checkedPet.Sex,
             checkedPet.DateOfBirth,
             checkedPet.Coloring,
+            today,
             checkedPet.ChipNumber);
         await pets.AddAsync(pet, cancellationToken);
 

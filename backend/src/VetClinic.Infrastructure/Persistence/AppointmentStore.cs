@@ -10,25 +10,47 @@ namespace VetClinic.Infrastructure.Persistence;
 internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentStore
 {
     public Task<AppointmentDetails?> FindDetailsAsync(Guid appointmentId, CancellationToken cancellationToken) =>
-        (from appointment in dbContext.Appointments.AsNoTracking()
-         join pet in dbContext.Pets on appointment.PetId equals pet.Id
-         join veterinarian in dbContext.Employees on appointment.VeterinarianId equals veterinarian.Id
-         join administrator in dbContext.Employees on appointment.AdministratorId equals administrator.Id
-         where appointment.Id == appointmentId
-         select new AppointmentDetails(
-             appointment.Id,
-             pet.Id,
-             pet.Name,
-             veterinarian.Id,
-             veterinarian.FullName,
-             administrator.Id,
-             administrator.FullName,
-             appointment.StartTime,
-             appointment.DurationMinutes,
-             appointment.EndTime,
-             appointment.Complaint,
-             appointment.Status))
-        .SingleOrDefaultAsync(cancellationToken);
+        Details(dbContext.Appointments.Where(appointment => appointment.Id == appointmentId))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<AppointmentPage> ListAsync(
+        AppointmentFilter filter, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        IQueryable<Appointment> appointments = dbContext.Appointments;
+        if (filter.Status is { } status)
+        {
+            appointments = appointments.Where(appointment => appointment.Status == status);
+        }
+
+        if (filter.StartsFrom is { } from)
+        {
+            appointments = appointments.Where(appointment => appointment.StartTime >= from);
+        }
+
+        if (filter.StartsBefore is { } before)
+        {
+            appointments = appointments.Where(appointment => appointment.StartTime < before);
+        }
+
+        if (filter.VeterinarianId is { } veterinarianId)
+        {
+            appointments = appointments.Where(appointment => appointment.VeterinarianId == veterinarianId);
+        }
+
+        if (filter.PetId is { } petId)
+        {
+            appointments = appointments.Where(appointment => appointment.PetId == petId);
+        }
+
+        var totalCount = await appointments.CountAsync(cancellationToken);
+        // Long, because a high page number would overflow. A page after the last one is empty.
+        var skipped = (page - 1L) * pageSize;
+        IReadOnlyList<AppointmentDetails> items = skipped < totalCount
+            ? await Details(appointments).Skip((int)skipped).Take(pageSize).ToListAsync(cancellationToken)
+            : [];
+
+        return new AppointmentPage(items, page, pageSize, totalCount);
+    }
 
     // The query is not composed further, so that PostgreSQL gets the lock clause at its end.
     public async Task<Appointment?> LockAsync(Guid appointmentId, CancellationToken cancellationToken) =>
@@ -59,4 +81,25 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
             throw new ConflictException("The veterinarian has another appointment at this time.");
         }
     }
+
+    // Ordered here, because a join does not keep an order set before it. The ID makes pages stable.
+    private IQueryable<AppointmentDetails> Details(IQueryable<Appointment> appointments) =>
+        from appointment in appointments.AsNoTracking()
+        join pet in dbContext.Pets on appointment.PetId equals pet.Id
+        join veterinarian in dbContext.Employees on appointment.VeterinarianId equals veterinarian.Id
+        join administrator in dbContext.Employees on appointment.AdministratorId equals administrator.Id
+        orderby appointment.StartTime, appointment.Id
+        select new AppointmentDetails(
+            appointment.Id,
+            pet.Id,
+            pet.Name,
+            veterinarian.Id,
+            veterinarian.FullName,
+            administrator.Id,
+            administrator.FullName,
+            appointment.StartTime,
+            appointment.DurationMinutes,
+            appointment.EndTime,
+            appointment.Complaint,
+            appointment.Status);
 }

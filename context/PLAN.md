@@ -81,7 +81,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 7 | Price list: services and medications | 3 | completed |
 | 8 | Appointment state machine | 1 | completed |
 | 9 | Booking and scheduling API | 4, 6, 8 | completed |
-| 10 | Appointments table and booking screens | 9 | pending |
+| 10 | Appointments table and booking screens | 9 | completed |
 | 11 | Transition API and audit log | 9 | pending |
 | 12 | Appointment page: status actions and audit view | 10, 11 | pending |
 | 13 | Soft delete of owners and pets | 10 | pending |
@@ -323,7 +323,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] A test sends two parallel requests for the same slot: exactly one returns 201, the other 409, and one row exists.
 
 ### Increment 10: Appointments table and booking screens
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 9
 - **Covers:** AC-11, BR-5, BR-18, BR-21
 
@@ -344,13 +344,13 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** appointment list endpoint and table, appointment page shell, the clinic time zone formatter used wherever times are shown.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests for each filter, a combined filter, page boundaries and total count.
-- [ ] Date range tests with the default zone show: appointments starting at 00:00 on `from` and 23:59 on `to` (Tashkent time) are returned; those at 23:59 the day before `from` and 00:00 the day after `to` are not; `from` equal to `to` returns that day.
-- [ ] A frontend test run with a browser time zone other than `Asia/Tashkent` shows and submits times in the clinic zone.
-- [ ] `npm --prefix frontend test` passes with tests that filters change the request, paging works and a 409 overlap message is shown on the booking form.
-- [ ] `npm --prefix frontend test` passes with tests of the reschedule form: it is filled with the current start, duration, veterinarian and complaint, submits the changed values, shows a 409 overlap message and is not offered for an appointment that is not `Scheduled`.
-- [ ] In the UI an administrator books an appointment and finds it by filtering on the pet.
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: creating or updating a pet with a future date of birth returns 400; today's date in the clinic time zone is accepted.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests for each filter, a combined filter, page boundaries and total count.
+- [x] Date range tests with the default zone show: appointments starting at 00:00 on `from` and 23:59 on `to` (Tashkent time) are returned; those at 23:59 the day before `from` and 00:00 the day after `to` are not; `from` equal to `to` returns that day.
+- [x] A frontend test run with a browser time zone other than `Asia/Tashkent` shows and submits times in the clinic zone.
+- [x] `npm --prefix frontend test` passes with tests that filters change the request, paging works and a 409 overlap message is shown on the booking form.
+- [x] `npm --prefix frontend test` passes with tests of the reschedule form: it is filled with the current start, duration, veterinarian and complaint, submits the changed values, shows a 409 overlap message and is not offered for an appointment that is not `Scheduled`.
+- [x] In the UI an administrator books an appointment and finds it by filtering on the pet.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: creating or updating a pet with a future date of birth returns 400; today's date in the clinic time zone is accepted.
 
 ### Increment 11: Transition API and audit log
 - **Status:** pending

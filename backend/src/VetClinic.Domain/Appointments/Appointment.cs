@@ -81,7 +81,10 @@ public sealed class Appointment
     public AppointmentStatus Status { get; private set; }
 
     /// <summary>BR-5: the schedule can be changed only while the appointment is scheduled.</summary>
-    public bool MayBeRescheduled => Status == AppointmentStatus.Scheduled;
+    public bool MayBeRescheduled => AllowsRescheduling(Status);
+
+    /// <summary>BR-5, for readers that have only the status.</summary>
+    public static bool AllowsRescheduling(AppointmentStatus status) => status == AppointmentStatus.Scheduled;
 
     /// <summary>BR-5: an appointment cannot be booked in the past.</summary>
     public static bool MayStartAt(DateTimeOffset startTime, DateTimeOffset now) => startTime >= now;

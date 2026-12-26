@@ -1,4 +1,5 @@
 using VetClinic.Application.Auth;
+using VetClinic.Domain.Clinic;
 using VetClinic.WebApi.Auth;
 
 namespace VetClinic.WebApi.Endpoints;
@@ -15,10 +16,12 @@ public static class AuthEndpoints
             return TypedResults.Ok(new LoginResponse(token.Value, token.ExpiresAt));
         }).AllowAnonymous();
 
-        group.MapGet("/me", async (GetCurrentUserHandler handler, CancellationToken cancellationToken) =>
+        group.MapGet("/me", async (
+            GetCurrentUserHandler handler, ClinicTimeZone clinic, CancellationToken cancellationToken) =>
         {
             var user = await handler.HandleAsync(cancellationToken);
-            return TypedResults.Ok(new CurrentUserResponse(user.Id, user.Email, user.Role.ToString(), user.EmployeeId));
+            return TypedResults.Ok(
+                new CurrentUserResponse(user.Id, user.Email, user.Role.ToString(), user.EmployeeId, clinic.Id));
         }).RequireAuthorization(Policies.AnyRole);
 
         return endpoints;

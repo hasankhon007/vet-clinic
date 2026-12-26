@@ -12,4 +12,5 @@ public sealed record AppointmentResponse(
     int DurationMinutes,
     DateTimeOffset EndTime,
     string Complaint,
-    string Status);
+    string Status,
+    bool CanBeRescheduled);

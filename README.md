@@ -2,7 +2,7 @@
 
 Web application for running a veterinary clinic: owners, pets, appointments, prescriptions and payments.
 
-Current state: users sign in through the UI and see the navigation of their role, and the API enforces the roles. An administrator manages employees and their login accounts, manages owners, including their logins, adds pets to them, and maintains the price list of services and medications. Veterinarians find and read owners and pets and read the price list. The API also books, reschedules and returns appointments, without screens for them yet. The pages of the other clinic features are placeholders.
+Current state: users sign in through the UI and see the navigation of their role, and the API enforces the roles. An administrator manages employees and their login accounts, manages owners, including their logins, adds pets to them, and maintains the price list of services and medications. Veterinarians find and read owners and pets and read the price list. Staff browse appointments in a table filtered by status, date, veterinarian and pet, and an administrator books and reschedules them. The pages of the other clinic features are placeholders.
 
 ## Stack
 
@@ -30,8 +30,9 @@ cp .env.example .env
 | `ConnectionStrings__Database` | Connection string of the API. Takes the password from `POSTGRES_PASSWORD`. |
 | `Jwt__SigningKey` | Key that signs the access tokens, at least 32 characters. Generate one with `openssl rand -hex 32`. |
 | `Seed__Password` | Password of the seeded development accounts, at least 8 characters. |
+| `Clinic__TimeZone` | Optional. IANA time zone of the clinic, `Asia/Tashkent` by default. It defines calendar dates, and the UI shows and accepts times in it. |
 
-The API does not start when a variable it needs is missing or too short. Put values that contain spaces or shell characters in quotes.
+The API does not start when a variable it needs is missing or too short, or when the time zone is unknown. Put values that contain spaces or shell characters in quotes.
 
 Docker Compose reads `.env` by itself, but `dotnet run` does not. Export the variables in the shell that runs the API:
 

@@ -14,4 +14,7 @@ public sealed record AppointmentDetails(
     int DurationMinutes,
     DateTimeOffset EndTime,
     string Complaint,
-    AppointmentStatus Status);
+    AppointmentStatus Status)
+{
+    public bool CanBeRescheduled => Appointment.AllowsRescheduling(Status);
+}
