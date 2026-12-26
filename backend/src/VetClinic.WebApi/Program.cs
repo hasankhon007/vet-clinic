@@ -55,6 +55,9 @@ builder.Services.AddScoped<UpdateMedicalRecordHandler>();
 builder.Services.AddScoped<AddLineItemHandler>();
 builder.Services.AddScoped<ChangeLineItemHandler>();
 builder.Services.AddScoped<RemoveLineItemHandler>();
+builder.Services.AddScoped<AddPrescriptionHandler>();
+builder.Services.AddScoped<ChangePrescriptionHandler>();
+builder.Services.AddScoped<RemovePrescriptionHandler>();
 builder.Services.AddScoped<GetAuditLogHandler>();
 
 var app = builder.Build();

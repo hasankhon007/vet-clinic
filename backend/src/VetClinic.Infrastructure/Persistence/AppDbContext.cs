@@ -26,6 +26,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<LineItem> LineItems => Set<LineItem>();
 
+    public DbSet<Prescription> Prescriptions => Set<Prescription>();
+
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     // The overloads without the flag call these two.

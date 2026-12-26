@@ -6,6 +6,7 @@ import { AuditLog } from './AuditLog'
 import { LineItems } from './LineItems'
 import { LoadedAppointment } from './LoadedAppointment'
 import { MedicalRecord } from './MedicalRecord'
+import { Prescriptions } from './Prescriptions'
 import { StatusActions } from './StatusActions'
 import { statusNames } from './statusNames'
 
@@ -58,6 +59,7 @@ export function AppointmentPage() {
             onUnsavedChange={setHasUnsavedRecord}
           />
           <LineItems key={`line-items-${appointment.id}`} appointment={appointment} />
+          <Prescriptions key={`prescriptions-${appointment.id}`} appointment={appointment} />
           <StatusActions
             key={appointment.id}
             appointment={appointment}

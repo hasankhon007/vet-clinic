@@ -2,8 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { medicationsKey, servicesKey } from '../catalog/api'
 import { appointmentKey, appointmentsKey, type Appointment } from './api'
 
-/** A change of the line items. Each answers with the appointment, which has the new total. */
-export function useLineItemMutation<T>(appointmentId: string, mutationFn: (variables: T) => Promise<Appointment>) {
+/** A change of the line items or prescriptions. Each answers with the appointment, which has the new list. */
+export function useRecordListMutation<T>(appointmentId: string, mutationFn: (variables: T) => Promise<Appointment>) {
   const queryClient = useQueryClient()
 
   return useMutation({

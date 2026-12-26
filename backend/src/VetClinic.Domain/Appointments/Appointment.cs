@@ -186,6 +186,32 @@ public sealed class Appointment
         item.SetQuantity(quantity);
     }
 
+    /// <summary>A prescription of an active medication for this appointment (BR-17).</summary>
+    public Prescription AddPrescription(
+        TransitionActor actor, Medication medication, string dosage, string frequency, int durationDays)
+    {
+        ArgumentNullException.ThrowIfNull(medication);
+        ThrowIfMayNotChangeMedicalRecord(actor);
+        return Prescription.For(Id, medication, dosage, frequency, durationDays);
+    }
+
+    /// <summary>
+    /// Changes everything but the medication (A20) of a prescription of this appointment, also when the medication has
+    /// been deactivated meanwhile.
+    /// </summary>
+    public void ChangePrescription(
+        TransitionActor actor, Prescription prescription, string dosage, string frequency, int durationDays)
+    {
+        ArgumentNullException.ThrowIfNull(prescription);
+        ThrowIfMayNotChangeMedicalRecord(actor);
+        if (prescription.AppointmentId != Id)
+        {
+            throw new ArgumentException("The prescription belongs to another appointment.", nameof(prescription));
+        }
+
+        prescription.SetInstructions(dosage, frequency, durationDays);
+    }
+
     /// <summary>
     /// The only way to another status. The state machine decides (BR-1), and a refused request changes nothing.
     /// </summary>

@@ -440,3 +440,38 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - `LineItem.Name` is copied when the item is added. BR-9 in `TASK.md` and `PLAN.md` changed to match. Migration `AddLineItemName` gives existing items the name that the price list has when it runs.
   - New tests: `Item_keeps_the_name_it_was_added_with_when_the_price_list_renames_it` (Domain), `Renaming_in_the_price_list_leaves_the_names_of_added_items_and_their_audit_texts_unchanged`, `LineItemNameMigrationTests.Existing_items_get_the_name_of_their_service_or_medication`, and the case 0.50 x 25.55 = 12.78 in both rounding theories. The refusal tests now check the messages. The raw SQL insert in `Database_accepts_exactly_one_of_service_and_medication` got the new required column.
   - Checks: build 0 warnings and 0 errors, backend tests as above, frontend 143 passed, lint and build succeeded.
+
+## Increment 16: Prescriptions
+
+- **Date:** 2026-12-27
+- **Result:** completed
+- **Built:**
+  - Endpoints for the assigned veterinarian: `POST /api/appointments/{id}/prescriptions` (`{ medicationId, dosage, frequency, durationDays }`), `PUT .../prescriptions/{prescriptionId}` (`{ dosage, frequency, durationDays }`) and `DELETE .../prescriptions/{prescriptionId}`. Each answers 200 with the appointment.
+  - The single appointment has `prescriptions` (`{ id, medicationId, medicationName, dosageForm, dosage, frequency, durationDays }`, in the order added). The list does not.
+  - Domain: `Prescription`, `Appointment.AddPrescription` and `ChangePrescription`. Table `Prescriptions`, migration `AddPrescriptions`, with the check constraint `CK_Prescriptions_DurationDays`. The guard facts count the prescriptions.
+  - UI: section "Prescriptions" on the page `/appointments/:id` (`Prescriptions`, `PrescriptionForm`, `PrescriptionInputs`). `useLineItemMutation` is renamed to `useRecordListMutation`, because both sections use it. README updated. No new packages.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 265 passed, Integration 576 passed, 0 failed, 0 skipped, twice in a row (before: 257 and 546). `npm --prefix frontend test`: 148 passed, 0 failed, 0 skipped (before: 143). `dotnet build --no-incremental`: 0 warnings, 0 errors. Frontend lint and build succeeded without warnings.
+- **Criteria:** the backend tests are in `PrescriptionApiTests`.
+  - Add, update, remove: `Assigned_veterinarian_adds_changes_and_removes_prescriptions_which_staff_can_read`.
+  - 409 and 403: `Changes_outside_InProgress_return_409_and_change_nothing` (seven statuses), `Changes_by_anyone_but_the_assigned_veterinarian_are_refused_and_change_nothing`.
+  - Inactive medication: `Inactive_medication_returns_409_and_adds_nothing`.
+  - R2: `R2_returns_409_while_a_prescription_exists_and_succeeds_once_it_is_removed`. It failed with the prescription count temporarily set to zero.
+  - Updates: `Update_that_names_another_inactive_medication_keeps_the_medication`, `Prescription_of_a_medication_deactivated_later_can_still_be_updated`.
+  - Frontend: group `prescriptions` in `appointments.test.tsx`; lint and build succeeded.
+  - Lock: `Adding_during_a_transition_out_of_InProgress_returns_409_and_adds_nothing` failed with the lock temporarily removed.
+- **Manual checks:** at `http://localhost:5173`, as `admin@vetclinic.local`, add a medication to the price list, book an appointment with the seeded veterinarian and check it in. As `vet@vetclinic.local`, move it to In progress and add a prescription. Try an empty dosage and the duration `0` or `1.5` and read the messages. Edit the prescription, then remove it (choose Back once first). Add one again and check, as the administrator, that it can be read but not changed, and that moving the appointment back to Checked in is refused. Not tried in a browser.
+- **Decisions and deviations:**
+  - A prescription keeps a copy of the medication name and dosage form (BR-22, see the change below).
+  - Dosage and frequency are required free text of at most 200 characters. The duration is a whole number of days above zero, with no upper limit of its own. `TASK.md` and the plan name no lengths.
+  - A missing or unknown medication returns 400; an inactive one 409; an unknown prescription, or one of another appointment, 404. Who asks and the status are checked before the input.
+  - Prescription changes are not audited (A4). The same medication can be prescribed more than once.
+  - Prescription commands lock the appointment only, as line item commands do.
+  - Editing and removing open a dialog in the UI. Text typed in the add form and not yet added is not guarded on a status change, as for line items.
+- **For later increments:**
+  - Increment 19: `AppointmentDetails.Prescriptions` is the read model; `AppointmentStore.FindDetailsAsync` fills it.
+  - `AppointmentResponse` has `prescriptions` as its last field. `AppointmentAssert.SameInList` leaves it out.
+- **Change after review (2026-12-27), decided by the user:** a prescription keeps the medication name and dosage form it was written with.
+  - `Prescription.MedicationName` and `DosageForm` are copied when the prescription is added. An edit cannot change the medication (A20), so nothing copies them again. The API response fields are unchanged, so the frontend did not change.
+  - BR-22 added to `TASK.md` and `PLAN.md`. Migration `AddPrescriptionMedication` gives existing prescriptions the name and dosage form that the price list has when it runs.
+  - New tests: `Prescription_keeps_the_name_and_dosage_form_it_was_written_with` (Domain), `Later_medication_changes_do_not_affect_existing_prescriptions`, `PrescriptionMedicationMigrationTests.Existing_prescriptions_get_the_name_and_dosage_form_of_their_medication`.
+  - Checks: build 0 warnings and 0 errors, Domain 266 passed, Integration 578 passed, 0 failed, 0 skipped, no pending model changes, frontend 148 passed, lint and build succeeded.

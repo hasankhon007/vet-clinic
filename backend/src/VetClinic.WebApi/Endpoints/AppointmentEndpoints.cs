@@ -94,6 +94,44 @@ public static class AppointmentEndpoints
             CancellationToken cancellationToken) =>
             TypedResults.Ok(ToResponse(await handler.HandleAsync(id, lineItemId, cancellationToken), currentUser)));
 
+        // BR-6, as for the line items. Each answers with the appointment.
+        var prescriptions = endpoints.MapGroup("/api/appointments/{id:guid}/prescriptions")
+            .RequireAuthorization(Policies.Veterinarian);
+
+        prescriptions.MapPost("/", async (
+            Guid id,
+            AddPrescriptionRequest request,
+            AddPrescriptionHandler handler,
+            ICurrentUser currentUser,
+            CancellationToken cancellationToken) =>
+        {
+            var fields = new PrescriptionFields(request.Dosage, request.Frequency, request.DurationDays);
+            var appointment = await handler.HandleAsync(id, request.MedicationId, fields, cancellationToken);
+            return TypedResults.Ok(ToResponse(appointment, currentUser));
+        });
+
+        prescriptions.MapPut("/{prescriptionId:guid}", async (
+            Guid id,
+            Guid prescriptionId,
+            ChangePrescriptionRequest request,
+            ChangePrescriptionHandler handler,
+            ICurrentUser currentUser,
+            CancellationToken cancellationToken) =>
+        {
+            var fields = new PrescriptionFields(request.Dosage, request.Frequency, request.DurationDays);
+            var appointment = await handler.HandleAsync(id, prescriptionId, fields, cancellationToken);
+            return TypedResults.Ok(ToResponse(appointment, currentUser));
+        });
+
+        prescriptions.MapDelete("/{prescriptionId:guid}", async (
+            Guid id,
+            Guid prescriptionId,
+            RemovePrescriptionHandler handler,
+            ICurrentUser currentUser,
+            CancellationToken cancellationToken) =>
+            TypedResults.Ok(ToResponse(
+                await handler.HandleAsync(id, prescriptionId, cancellationToken), currentUser)));
+
         // A5
         endpoints.MapGet("/api/appointments/{id:guid}/audit", async (
             Guid id, GetAuditLogHandler handler, CancellationToken cancellationToken) =>
@@ -153,7 +191,8 @@ public static class AppointmentEndpoints
             summary.MedicalRecordCanBeEditedBy(currentUser),
             AvailableTransitions(summary, currentUser),
             appointment.LineItems.Select(ToResponse).ToList(),
-            appointment.Total);
+            appointment.Total,
+            appointment.Prescriptions.Select(ToResponse).ToList());
     }
 
     private static AppointmentListItemResponse ToListItem(AppointmentSummary appointment, ICurrentUser currentUser) => new(
@@ -191,6 +230,15 @@ public static class AppointmentEndpoints
         item.Amount,
         item.PerformerId,
         item.PerformerName);
+
+    private static PrescriptionResponse ToResponse(PrescriptionDetails prescription) => new(
+        prescription.Id,
+        prescription.MedicationId,
+        prescription.MedicationName,
+        prescription.DosageForm,
+        prescription.Dosage,
+        prescription.Frequency,
+        prescription.DurationDays);
 
     private static AuditEntryResponse ToResponse(AuditEntryDetails entry) => new(
         entry.Id,

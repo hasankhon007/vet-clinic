@@ -8,7 +8,7 @@ import { TextField } from '../../shared/ui/TextField'
 import { useMedications, useServices } from '../catalog/api'
 import { formatPrice, readNumber } from '../catalog/numbers'
 import { addLineItem, type NewLineItem } from './api'
-import { useLineItemMutation } from './useLineItemMutation'
+import { useRecordListMutation } from './useRecordListMutation'
 
 /** Adds an active service or medication of the price list (BR-17). */
 export function LineItemForm({ appointmentId }: { appointmentId: string }) {
@@ -17,7 +17,7 @@ export function LineItemForm({ appointmentId }: { appointmentId: string }) {
   // "service:" or "medication:" and the ID.
   const [choice, setChoice] = useState('')
   const [quantity, setQuantity] = useState('1')
-  const add = useLineItemMutation(appointmentId, (item: NewLineItem) => addLineItem(appointmentId, item))
+  const add = useRecordListMutation(appointmentId, (item: NewLineItem) => addLineItem(appointmentId, item))
 
   const loadError = services.error ?? medications.error
   if (!services.data || !medications.data) {

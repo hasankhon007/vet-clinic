@@ -4,7 +4,7 @@ import { startSession } from '../../shared/api/session'
 import { fromDateTimeInput } from '../../shared/clinicTime'
 import { fakeApi, json, problem } from '../../test/fakeApi'
 import { renderApp } from '../../test/renderApp'
-import type { Appointment, AppointmentStatus, AuditEntry, LineItem } from './api'
+import type { Appointment, AppointmentStatus, AuditEntry, LineItem, Prescription } from './api'
 
 const rex = {
   id: 'pet-1',
@@ -49,6 +49,7 @@ const visit: Appointment = {
   availableTransitions: [],
   lineItems: [],
   total: 0,
+  prescriptions: [],
 }
 
 const overlap = 'The veterinarian has another appointment at this time.'
@@ -1058,6 +1059,156 @@ describe('line items', () => {
 
     expect(await screen.findByRole('row', { name: /Amoxicillin.*1\.5.*38\.26/ })).toBeDefined()
     expect(section().getByText('Total: 38.26')).toBeDefined()
+    expect(section().queryByRole('button')).toBeNull()
+    expect(section().queryByRole('textbox')).toBeNull()
+    expect(section().queryByRole('combobox')).toBeNull()
+  })
+})
+
+describe('prescriptions', () => {
+  const path = '/api/appointments/appointment-1/prescriptions'
+  const medication = {
+    id: 'medication-1',
+    sku: 'AMX',
+    name: 'Amoxicillin',
+    dosageForm: 'Tablet',
+    purchasePrice: 10,
+    salePrice: 25.5,
+    isActive: true,
+  }
+  const prescribed: Prescription = {
+    id: 'prescription-1',
+    medicationId: 'medication-1',
+    medicationName: 'Amoxicillin',
+    dosageForm: 'Tablet',
+    dosage: '1 tablet',
+    frequency: 'twice a day',
+    durationDays: 5,
+  }
+  const editable: Appointment = { ...inStatus('InProgress'), canEditMedicalRecord: true }
+  const priceList: Routes = {
+    'GET /api/services': () => json([]),
+    'GET /api/medications': () => json([medication, { ...medication, id: 'medication-2', name: 'Old drug', isActive: false }]),
+  }
+
+  function section() {
+    return within(screen.getByRole('region', { name: 'Prescriptions' }))
+  }
+
+  function dialog() {
+    return within(screen.getByRole('dialog'))
+  }
+
+  // BR-6, BR-17
+  it('adds, changes and removes a prescription', async () => {
+    let stored = editable
+    const changed = { ...prescribed, dosage: '2 tablets', durationDays: 7 }
+    const api = signedInAs('Veterinarian', {
+      ...priceList,
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [`POST ${path}`]: () => json((stored = { ...editable, prescriptions: [prescribed] })),
+      [`PUT ${path}/prescription-1`]: () => json((stored = { ...editable, prescriptions: [changed] })),
+      [`DELETE ${path}/prescription-1`]: () => json((stored = editable)),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+    const select = await screen.findByLabelText('Medication')
+    expect(section().getByText('Nothing is prescribed.')).toBeDefined()
+    expect(section().queryByRole('option', { name: /Old drug/ })).toBeNull()
+
+    await user.selectOptions(select, 'medication-1')
+    await user.type(section().getByLabelText('Dosage'), '1 tablet')
+    await user.type(section().getByLabelText('Frequency'), 'twice a day')
+    await user.type(section().getByLabelText('Course duration in days'), '5')
+    await user.click(section().getByRole('button', { name: 'Add prescription' }))
+
+    expect(await section().findByRole('row', { name: /Amoxicillin, Tablet 1 tablet twice a day 5/ })).toBeDefined()
+    expect(api.requests.find((r) => r.method === 'POST')?.body).toEqual({
+      medicationId: 'medication-1',
+      dosage: '1 tablet',
+      frequency: 'twice a day',
+      durationDays: 5,
+    })
+
+    await user.click(section().getByRole('button', { name: 'Edit prescription of Amoxicillin' }))
+    expect(dialog().queryByLabelText('Medication')).toBeNull()
+    await user.clear(dialog().getByLabelText('Dosage'))
+    await user.type(dialog().getByLabelText('Dosage'), '2 tablets')
+    await user.clear(dialog().getByLabelText('Course duration in days'))
+    await user.type(dialog().getByLabelText('Course duration in days'), '7')
+    await user.click(dialog().getByRole('button', { name: 'Save prescription' }))
+
+    expect(await section().findByRole('row', { name: /2 tablets twice a day 7/ })).toBeDefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(api.requests.find((r) => r.method === 'PUT')?.body).toEqual({
+      dosage: '2 tablets',
+      frequency: 'twice a day',
+      durationDays: 7,
+    })
+
+    await user.click(section().getByRole('button', { name: 'Remove prescription of Amoxicillin' }))
+    expect(api.requests.some((r) => r.method === 'DELETE')).toBe(false)
+    await user.click(dialog().getByRole('button', { name: 'Remove prescription' }))
+
+    expect(await section().findByText('Nothing is prescribed.')).toBeDefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('shows the messages of the server next to the fields and keeps the entered text', async () => {
+    const message = 'Enter the course duration as a whole number of days above zero.'
+    const api = signedInAs('Veterinarian', {
+      ...priceList,
+      'GET /api/appointments/appointment-1': () => json({ ...editable, prescriptions: [prescribed] }),
+      [`POST ${path}`]: () => problem(400, { errors: { durationDays: [message] } }),
+      [`PUT ${path}/prescription-1`]: () => problem(400, { errors: { dosage: ['Dosage is required.'] } }),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+    await screen.findByLabelText('Medication')
+
+    await user.type(section().getByLabelText('Dosage'), '1 ml')
+    await user.type(section().getByLabelText('Course duration in days'), '1.5')
+    await user.click(section().getByRole('button', { name: 'Add prescription' }))
+
+    expect(await section().findByText(message)).toBeDefined()
+    expect(section().getByLabelText('Course duration in days').getAttribute('aria-invalid')).toBe('true')
+    expect(section().getByLabelText('Dosage')).toHaveProperty('value', '1 ml')
+    // A text that is not a whole number is not turned into another number.
+    expect(api.requests.find((r) => r.method === 'POST')?.body).toMatchObject({
+      medicationId: null,
+      durationDays: null,
+    })
+
+    await user.click(section().getByRole('button', { name: 'Edit prescription of Amoxicillin' }))
+    await user.clear(dialog().getByLabelText('Dosage'))
+    await user.click(dialog().getByRole('button', { name: 'Save prescription' }))
+
+    expect(await dialog().findByText('Dosage is required.')).toBeDefined()
+    await user.click(dialog().getByRole('button', { name: 'Back' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('shows why the server refused to add a prescription', async () => {
+    const refused = 'The medication is deactivated and cannot be prescribed.'
+    signedInAs('Veterinarian', {
+      ...priceList,
+      'GET /api/appointments/appointment-1': () => json(editable),
+      [`POST ${path}`]: () => problem(409, { detail: refused }),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.selectOptions(await screen.findByLabelText('Medication'), 'medication-1')
+    await user.click(section().getByRole('button', { name: 'Add prescription' }))
+
+    expect((await section().findByRole('alert')).textContent).toBe(refused)
+  })
+
+  // BR-6
+  it.each(['Administrator', 'Veterinarian'])('is read-only for this %s when editing is not allowed', async (role) => {
+    signedInAs(role, {
+      'GET /api/appointments/appointment-1': () => json({ ...visit, prescriptions: [prescribed] }),
+    })
+    renderApp('/appointments/appointment-1')
+
+    expect(await screen.findByRole('row', { name: /Amoxicillin, Tablet 1 tablet/ })).toBeDefined()
     expect(section().queryByRole('button')).toBeNull()
     expect(section().queryByRole('textbox')).toBeNull()
     expect(section().queryByRole('combobox')).toBeNull()

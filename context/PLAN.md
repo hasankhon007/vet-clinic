@@ -87,7 +87,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 13 | Soft delete of owners and pets | 10 | completed |
 | 14 | Medical record fields | 12 | completed |
 | 15 | Line items and total | 7, 14 | completed |
-| 16 | Prescriptions | 7, 14 | pending |
+| 16 | Prescriptions | 7, 14 | completed |
 | 17 | Payments, balance and closing | 15 | pending |
 | 18 | Pet card history | 13, 15 | pending |
 | 19 | Pet owner read API | 13, 16, 17, 18 | pending |
@@ -476,15 +476,16 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] `npm --prefix frontend test` passes with a test of adding an item with a fractional quantity, removing it and showing the server total.
 
 ### Increment 16: Prescriptions
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 7, 14
-- **Covers:** BR-6, BR-17, BR-18, AC-4, R2
+- **Covers:** BR-6, BR-17, BR-18, BR-22, AC-4, R2
 
 **Goal:** The assigned veterinarian records prescriptions during an appointment.
 
 **In scope:**
 - `Prescription` (appointment, medication, dosage, frequency, course duration in days above zero) with a migration.
 - API: add, update, remove under the BR-6 check; inactive medications cannot be added (409).
+- The medication name and dosage form are copied to the prescription when it is added (BR-22). A migration fills them for existing prescriptions.
 - Update changes dosage, frequency and course duration only. The medication cannot be changed; to switch, remove the prescription and add another (A20). A prescription whose medication was deactivated later can still be updated.
 - Guard facts include the prescription count (R2).
 - UI: prescription section on the appointment page.
@@ -496,9 +497,10 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `Prescription` entity and read model.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: add, update and remove work in `InProgress` for the assigned veterinarian; 409 in other statuses; 403 for others; inactive medication returns 409; R2 returns 409 while a prescription exists and succeeds after removal.
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update request that names another, inactive medication leaves the prescription's medication unchanged; a prescription whose medication was deactivated after it was added can still have its dosage updated.
-- [ ] `npm --prefix frontend test` passes with a test of the prescription form.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: add, update and remove work in `InProgress` for the assigned veterinarian; 409 in other statuses; 403 for others; inactive medication returns 409; R2 returns 409 while a prescription exists and succeeds after removal.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: an update request that names another, inactive medication leaves the prescription's medication unchanged; a prescription whose medication was deactivated after it was added can still have its dosage updated.
+- [x] `npm --prefix frontend test` passes with a test of the prescription form.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: renaming a medication or changing its dosage form leaves existing prescriptions unchanged, also after they are edited; the migration fills the name and dosage form of existing prescriptions.
 
 ### Increment 17: Payments, balance and closing
 - **Status:** pending
@@ -648,6 +650,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | BR-19 | 19 |
 | BR-20 | 2, 9, 20 |
 | BR-21 | 10 |
+| BR-22 | 16 |
 | AC-1 | 1, 3, 21 |
 | AC-2 | 2, 3 |
 | AC-3 | 17 |
@@ -698,3 +701,4 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 2026-12-23 | Added BR-21 (pet date of birth not later than today in the clinic time zone) to increment 10, with a completion criterion and coverage row | New requirement from the user |
 | 2026-12-25 | Corrected the counts in increment 8: eight statuses, 64 pairs and 51 unlisted pairs | `TASK.md` section 5 has eight statuses; found while implementing increment 8 |
 | 2026-12-27 | BR-9 now copies the name as well as the unit price to a line item (increment 15); `TASK.md` changed to match | Decided by the user: renaming a service or medication must not change existing items |
+| 2026-12-27 | Added BR-22 (a prescription keeps the medication name and dosage form it was written with) to increment 16, with a completion criterion and coverage row; `TASK.md` changed to match | Decided by the user: later medication changes must not affect existing prescriptions |

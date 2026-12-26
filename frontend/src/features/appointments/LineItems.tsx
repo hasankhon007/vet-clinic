@@ -7,7 +7,7 @@ import { TextField } from '../../shared/ui/TextField'
 import { formatPrice, readNumber } from '../catalog/numbers'
 import { changeLineItem, removeLineItem, type Appointment, type LineItem } from './api'
 import { LineItemForm } from './LineItemForm'
-import { useLineItemMutation } from './useLineItemMutation'
+import { useRecordListMutation } from './useRecordListMutation'
 
 /**
  * The services and medications of an appointment with the total of the server. They can be changed when the server says
@@ -16,10 +16,10 @@ import { useLineItemMutation } from './useLineItemMutation'
 export function LineItems({ appointment }: { appointment: Appointment }) {
   // The item whose removal is being confirmed.
   const [removing, setRemoving] = useState<LineItem | null>(null)
-  const change = useLineItemMutation(appointment.id, ({ id, quantity }: { id: string; quantity: number | null }) =>
+  const change = useRecordListMutation(appointment.id, ({ id, quantity }: { id: string; quantity: number | null }) =>
     changeLineItem(appointment.id, id, quantity),
   )
-  const remove = useLineItemMutation(appointment.id, (id: string) => removeLineItem(appointment.id, id))
+  const remove = useRecordListMutation(appointment.id, (id: string) => removeLineItem(appointment.id, id))
   const canEdit = appointment.canEditMedicalRecord
   const quantityErrors = change.error instanceof ApiError ? change.error.fieldErrors.quantity : undefined
 

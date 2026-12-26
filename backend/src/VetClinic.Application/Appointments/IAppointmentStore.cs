@@ -39,6 +39,19 @@ public interface IAppointmentStore
     /// <summary><see cref="SaveChangesAsync"/> removes the item.</summary>
     void RemoveLineItem(LineItem item);
 
+    /// <summary>
+    /// The prescription to change or remove, or null when this appointment has no such prescription. The appointment
+    /// comes from <see cref="LockAsync"/>.
+    /// </summary>
+    Task<Prescription?> FindPrescriptionAsync(
+        Guid appointmentId, Guid prescriptionId, CancellationToken cancellationToken);
+
+    /// <summary><see cref="SaveChangesAsync"/> stores the prescription.</summary>
+    void AddPrescription(Prescription prescription);
+
+    /// <summary><see cref="SaveChangesAsync"/> removes the prescription.</summary>
+    void RemovePrescription(Prescription prescription);
+
     /// <exception cref="Errors.ConflictException">The veterinarian has another appointment at this time (BR-4).</exception>
     Task AddAsync(Appointment appointment, CancellationToken cancellationToken);
 

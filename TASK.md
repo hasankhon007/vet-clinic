@@ -95,6 +95,7 @@ Any transition not in this table is rejected. `Closed` and `Cancelled` are termi
 
 - **BR-6** Medical fields, line items and prescriptions can be changed only while the appointment is `InProgress`, and only by the assigned veterinarian.
 - **BR-7** The pet card shows vaccinations as the line items whose service category is vaccination, and weight history from appointment weights.
+- **BR-22** A prescription keeps the medication name and dosage form it was written with. Later medication changes do not affect it.
 
 **Money**
 

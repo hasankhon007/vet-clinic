@@ -15,7 +15,11 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
             .SingleOrDefaultAsync(cancellationToken);
         return appointment is null
             ? null
-            : appointment with { LineItems = await LineItemsAsync(appointmentId, cancellationToken) };
+            : appointment with
+            {
+                LineItems = await LineItemsAsync(appointmentId, cancellationToken),
+                Prescriptions = await PrescriptionsAsync(appointmentId, cancellationToken),
+            };
     }
 
     public async Task<AppointmentPage> ListAsync(
@@ -70,13 +74,15 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
             .ToListAsync(cancellationToken))
         .SingleOrDefault();
 
-    // Prescriptions and payments do not exist yet. The increments that add them count them here.
+    // Payments do not exist yet. The increment that adds them counts them here.
     public async Task<TransitionFacts> GetTransitionFactsAsync(
         Appointment appointment, CancellationToken cancellationToken)
     {
         var lineItemCount = await dbContext.LineItems.CountAsync(
             item => item.AppointmentId == appointment.Id, cancellationToken);
-        return new TransitionFacts(appointment.Diagnosis, lineItemCount, PrescriptionCount: 0, Balance: 0m);
+        var prescriptionCount = await dbContext.Prescriptions.CountAsync(
+            prescription => prescription.AppointmentId == appointment.Id, cancellationToken);
+        return new TransitionFacts(appointment.Diagnosis, lineItemCount, prescriptionCount, Balance: 0m);
     }
 
     public Task<LineItem?> FindLineItemAsync(
@@ -87,6 +93,16 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
     public void AddLineItem(LineItem item) => dbContext.LineItems.Add(item);
 
     public void RemoveLineItem(LineItem item) => dbContext.LineItems.Remove(item);
+
+    public Task<Prescription?> FindPrescriptionAsync(
+        Guid appointmentId, Guid prescriptionId, CancellationToken cancellationToken) =>
+        dbContext.Prescriptions.SingleOrDefaultAsync(
+            prescription => prescription.Id == prescriptionId && prescription.AppointmentId == appointmentId,
+            cancellationToken);
+
+    public void AddPrescription(Prescription prescription) => dbContext.Prescriptions.Add(prescription);
+
+    public void RemovePrescription(Prescription prescription) => dbContext.Prescriptions.Remove(prescription);
 
     public Task AddAsync(Appointment appointment, CancellationToken cancellationToken)
     {
@@ -132,6 +148,21 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
                    item.UnitPrice,
                    item.PerformerId,
                    performer.FullName))
+            .ToListAsync(cancellationToken);
+
+    private async Task<IReadOnlyList<PrescriptionDetails>> PrescriptionsAsync(
+        Guid appointmentId, CancellationToken cancellationToken) =>
+        await (from prescription in dbContext.Prescriptions.AsNoTracking()
+               where prescription.AppointmentId == appointmentId
+               orderby prescription.Id
+               select new PrescriptionDetails(
+                   prescription.Id,
+                   prescription.MedicationId,
+                   prescription.MedicationName,
+                   prescription.DosageForm,
+                   prescription.Dosage,
+                   prescription.Frequency,
+                   prescription.DurationDays))
             .ToListAsync(cancellationToken);
 
     // Two projections, so that the list does not read the medical texts from the database.

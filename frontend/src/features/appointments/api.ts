@@ -35,6 +35,16 @@ export interface LineItem {
   performerName: string
 }
 
+export interface Prescription {
+  id: string
+  medicationId: string
+  medicationName: string
+  dosageForm: string
+  dosage: string
+  frequency: string
+  durationDays: number
+}
+
 export interface Appointment {
   id: string
   petId: string
@@ -55,13 +65,14 @@ export interface Appointment {
   diagnosis: string | null
   status: AppointmentStatus
   canBeRescheduled: boolean
-  /** Whether the signed-in user may change the medical fields and line items now. */
+  /** Whether the signed-in user may change the medical fields, line items and prescriptions now. */
   canEditMedicalRecord: boolean
   /** What the signed-in user may ask for next. The server can still refuse it, for example without a diagnosis. */
   availableTransitions: AvailableTransition[]
   lineItems: LineItem[]
   /** Of all line items. */
   total: number
+  prescriptions: Prescription[]
 }
 
 export interface AuditEntry {
@@ -76,10 +87,10 @@ export interface AuditEntry {
   reason: string | null
 }
 
-/** The list leaves out the long medical texts and the line items. */
+/** The list leaves out the long medical texts, the line items and the prescriptions. */
 export type AppointmentListItem = Omit<
   Appointment,
-  'anamnesis' | 'examinationNotes' | 'diagnosis' | 'lineItems' | 'total'
+  'anamnesis' | 'examinationNotes' | 'diagnosis' | 'lineItems' | 'total' | 'prescriptions'
 >
 
 export interface AppointmentList {
@@ -116,6 +127,17 @@ export interface NewLineItem {
   serviceId: string | null
   medicationId: string | null
   quantity: number | null
+}
+
+/** How to take a medication. The server validates it. */
+export interface PrescriptionFields {
+  dosage: string
+  frequency: string
+  durationDays: number | null
+}
+
+export interface NewPrescription extends PrescriptionFields {
+  medicationId: string | null
 }
 
 export const appointmentsKey = ['appointments']
@@ -193,4 +215,27 @@ export function changeLineItem(appointmentId: string, lineItemId: string, quanti
 
 export function removeLineItem(appointmentId: string, lineItemId: string): Promise<Appointment> {
   return apiRequest(`${lineItemsPath(appointmentId)}/${encodeURIComponent(lineItemId)}`, { method: 'DELETE' })
+}
+
+function prescriptionsPath(appointmentId: string) {
+  return `/api/appointments/${encodeURIComponent(appointmentId)}/prescriptions`
+}
+
+export function addPrescription(appointmentId: string, prescription: NewPrescription): Promise<Appointment> {
+  return apiRequest(prescriptionsPath(appointmentId), { method: 'POST', body: prescription })
+}
+
+export function changePrescription(
+  appointmentId: string,
+  prescriptionId: string,
+  fields: PrescriptionFields,
+): Promise<Appointment> {
+  return apiRequest(`${prescriptionsPath(appointmentId)}/${encodeURIComponent(prescriptionId)}`, {
+    method: 'PUT',
+    body: fields,
+  })
+}
+
+export function removePrescription(appointmentId: string, prescriptionId: string): Promise<Appointment> {
+  return apiRequest(`${prescriptionsPath(appointmentId)}/${encodeURIComponent(prescriptionId)}`, { method: 'DELETE' })
 }
