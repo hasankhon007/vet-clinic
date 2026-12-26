@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using VetClinic.Domain.Catalog;
 using VetClinic.Domain.Users;
 
 namespace VetClinic.Domain.Appointments;
@@ -143,10 +144,7 @@ public sealed class Appointment
     public void UpdateMedicalRecord(
         TransitionActor actor, decimal? weight, string? anamnesis, string? examinationNotes, string? diagnosis)
     {
-        if (CheckMedicalRecordAccess(actor) != MedicalRecordAccess.Allowed)
-        {
-            throw new InvalidOperationException("This user may not change the medical record now.");
-        }
+        ThrowIfMayNotChangeMedicalRecord(actor);
 
         if (weight is { } kilograms && !PetWeight.IsValid(kilograms))
         {
@@ -157,6 +155,35 @@ public sealed class Appointment
         Anamnesis = TextOrNull(anamnesis);
         ExaminationNotes = TextOrNull(examinationNotes);
         Diagnosis = TextOrNull(diagnosis);
+    }
+
+    /// <summary>The new item has the current price of the service, and the assigned veterinarian performs it (A10).</summary>
+    public LineItem AddLineItem(TransitionActor actor, Service service, decimal quantity)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        ThrowIfMayNotChangeMedicalRecord(actor);
+        return LineItem.For(Id, service, quantity, VeterinarianId);
+    }
+
+    /// <summary>The same for a medication, at its sale price (A10).</summary>
+    public LineItem AddLineItem(TransitionActor actor, Medication medication, decimal quantity)
+    {
+        ArgumentNullException.ThrowIfNull(medication);
+        ThrowIfMayNotChangeMedicalRecord(actor);
+        return LineItem.For(Id, medication, quantity, VeterinarianId);
+    }
+
+    /// <summary>Changes nothing but the quantity of an item of this appointment.</summary>
+    public void ChangeQuantity(TransitionActor actor, LineItem item, decimal quantity)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ThrowIfMayNotChangeMedicalRecord(actor);
+        if (item.AppointmentId != Id)
+        {
+            throw new ArgumentException("The item belongs to another appointment.", nameof(item));
+        }
+
+        item.SetQuantity(quantity);
     }
 
     /// <summary>
@@ -172,6 +199,14 @@ public sealed class Appointment
         }
 
         return result;
+    }
+
+    private void ThrowIfMayNotChangeMedicalRecord(TransitionActor actor)
+    {
+        if (CheckMedicalRecordAccess(actor) != MedicalRecordAccess.Allowed)
+        {
+            throw new InvalidOperationException("This user may not change the medical record now.");
+        }
     }
 
     private static string? TextOrNull(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

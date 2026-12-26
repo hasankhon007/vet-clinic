@@ -41,7 +41,7 @@ public class TransitionApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClass
 
     public static TheoryData<string> AllEdges => new(Edges.Keys);
 
-    // T3 cannot succeed before line items exist (increment 15).
+    // T3 needs a diagnosis and a line item. Its success is in LineItemApiTests.
     public static TheoryData<string> EdgesThatCanSucceed => new(Edges.Keys.Where(name => name != "T3"));
 
     public static TheoryData<string> EdgesWithReason =>
@@ -100,7 +100,6 @@ public class TransitionApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClass
             entry);
     }
 
-    // T3: the success test comes with line items in increment 15.
     [Fact]
     public async Task T3_returns_409_naming_what_is_missing_and_changes_nothing()
     {

@@ -7,4 +7,10 @@ public enum AuditAction
     Booked,
 
     StatusChanged,
+
+    LineItemAdded,
+
+    LineItemQuantityChanged,
+
+    LineItemRemoved,
 }

@@ -4,7 +4,7 @@ import { startSession } from '../../shared/api/session'
 import { fromDateTimeInput } from '../../shared/clinicTime'
 import { fakeApi, json, problem } from '../../test/fakeApi'
 import { renderApp } from '../../test/renderApp'
-import type { Appointment, AppointmentStatus, AuditEntry } from './api'
+import type { Appointment, AppointmentStatus, AuditEntry, LineItem } from './api'
 
 const rex = {
   id: 'pet-1',
@@ -47,6 +47,8 @@ const visit: Appointment = {
   canBeRescheduled: true,
   canEditMedicalRecord: false,
   availableTransitions: [],
+  lineItems: [],
+  total: 0,
 }
 
 const overlap = 'The veterinarian has another appointment at this time.'
@@ -916,6 +918,149 @@ describe('medical record', () => {
     await waitFor(() => expect(shownStatus()).toBe('Checked in'))
     expect(screen.getByRole('alert').textContent).toBe(refused)
     expect(screen.getByLabelText<HTMLTextAreaElement>('Diagnosis').value).toBe('Sprain of the left paw')
+  })
+})
+
+describe('line items', () => {
+  const itemsPath = '/api/appointments/appointment-1/line-items'
+  const service = {
+    id: 'service-1',
+    code: 'EXAM',
+    name: 'Examination',
+    category: 'Examination',
+    durationMinutes: 30,
+    price: 150,
+    isActive: true,
+  }
+  const medication = {
+    id: 'medication-1',
+    sku: 'AMX',
+    name: 'Amoxicillin',
+    dosageForm: 'Tablet',
+    purchasePrice: 10,
+    salePrice: 25.5,
+    isActive: true,
+  }
+  const tablets: LineItem = {
+    id: 'item-1',
+    serviceId: null,
+    medicationId: 'medication-1',
+    code: 'AMX',
+    name: 'Amoxicillin',
+    quantity: 1.5,
+    unitPrice: 25.5,
+    // Not what the quantity and price give, so that a value calculated in the browser would be noticed.
+    amount: 38.26,
+    performerId: 'vet-1',
+    performerName: 'Dana Kim',
+  }
+  const editable: Appointment = { ...inStatus('InProgress'), canEditMedicalRecord: true }
+
+  const priceList: Routes = {
+    'GET /api/services': () => json([service, { ...service, id: 'service-2', name: 'Old service', isActive: false }]),
+    'GET /api/medications': () => json([medication]),
+  }
+
+  function section() {
+    return within(screen.getByRole('region', { name: 'Services and medications' }))
+  }
+
+  // AC-7, BR-8
+  it('adds an item with a fractional quantity, shows the total of the server and removes it', async () => {
+    let stored = editable
+    const api = signedInAs('Veterinarian', {
+      ...priceList,
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [`POST ${itemsPath}`]: () => json((stored = { ...editable, lineItems: [tablets], total: 38.26 })),
+      [`DELETE ${itemsPath}/item-1`]: () => json((stored = editable)),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+    const select = await screen.findByLabelText('Service or medication')
+    expect(section().getByText('Total: 0.00')).toBeDefined()
+    expect(screen.queryByRole('option', { name: /Old service/ })).toBeNull()
+
+    await user.selectOptions(select, 'medication:medication-1')
+    await user.clear(screen.getByLabelText('Quantity'))
+    await user.type(screen.getByLabelText('Quantity'), '1.5')
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+
+    expect(await section().findByText('Total: 38.26')).toBeDefined()
+    expect(section().getByRole('row', { name: /Amoxicillin \(AMX\).*25\.50.*38\.26.*Dana Kim/ })).toBeDefined()
+    expect(api.requests.find((r) => r.method === 'POST')?.body).toEqual({
+      serviceId: null,
+      medicationId: 'medication-1',
+      quantity: 1.5,
+    })
+
+    await user.click(section().getByRole('button', { name: 'Remove Amoxicillin' }))
+    expect(api.requests.some((r) => r.method === 'DELETE')).toBe(false)
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove item' }))
+
+    expect(await section().findByText('Total: 0.00')).toBeDefined()
+    expect(section().getByText('No services or medications are added.')).toBeDefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('changes the quantity of an item and shows the message of the server next to it', async () => {
+    let stored: Appointment = { ...editable, lineItems: [tablets], total: 38.26 }
+    const message = 'Quantity can have at most 2 decimal places.'
+    const api = signedInAs('Veterinarian', {
+      ...priceList,
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [`PUT ${itemsPath}/item-1`]: ({ body }) =>
+        (body as { quantity: number }).quantity === 2
+          ? json((stored = { ...stored, lineItems: [{ ...tablets, quantity: 2, amount: 51 }], total: 51 }))
+          : problem(400, { errors: { quantity: [message] } }),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+    const quantity = await screen.findByLabelText('Quantity of Amoxicillin')
+
+    await user.clear(quantity)
+    await user.type(quantity, '1.005')
+    await user.click(screen.getByRole('button', { name: 'Save quantity of Amoxicillin' }))
+    expect(await screen.findByText(message)).toBeDefined()
+    expect(quantity.getAttribute('aria-invalid')).toBe('true')
+
+    await user.clear(quantity)
+    await user.type(quantity, '2')
+    await user.click(screen.getByRole('button', { name: 'Save quantity of Amoxicillin' }))
+
+    expect(await section().findByText('Total: 51.00')).toBeDefined()
+    expect(screen.queryByText(message)).toBeNull()
+    expect(api.requests.filter((r) => r.method === 'PUT').map((r) => r.body)).toEqual([
+      { quantity: 1.005 },
+      { quantity: 2 },
+    ])
+  })
+
+  it('shows why the server refused to add an item', async () => {
+    const refused = 'The service is deactivated and cannot be added.'
+    signedInAs('Veterinarian', {
+      ...priceList,
+      'GET /api/appointments/appointment-1': () => json(editable),
+      [`POST ${itemsPath}`]: () => problem(409, { detail: refused }),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.selectOptions(await screen.findByLabelText('Service or medication'), 'service:service-1')
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+
+    expect((await section().findByRole('alert')).textContent).toBe(refused)
+    expect(section().getByText('Total: 0.00')).toBeDefined()
+  })
+
+  // BR-6
+  it.each(['Administrator', 'Veterinarian'])('is read-only for this %s when editing is not allowed', async (role) => {
+    signedInAs(role, {
+      'GET /api/appointments/appointment-1': () => json({ ...visit, lineItems: [tablets], total: 38.26 }),
+    })
+    renderApp('/appointments/appointment-1')
+
+    expect(await screen.findByRole('row', { name: /Amoxicillin.*1\.5.*38\.26/ })).toBeDefined()
+    expect(section().getByText('Total: 38.26')).toBeDefined()
+    expect(section().queryByRole('button')).toBeNull()
+    expect(section().queryByRole('textbox')).toBeNull()
+    expect(section().queryByRole('combobox')).toBeNull()
   })
 })
 

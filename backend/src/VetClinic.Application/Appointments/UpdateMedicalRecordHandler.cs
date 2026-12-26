@@ -27,7 +27,7 @@ public sealed class UpdateMedicalRecordHandler(
         var appointment = await appointments.LockAsync(appointmentId, cancellationToken)
             ?? throw new NotFoundException("The appointment does not exist.");
         var actor = new TransitionActor(currentUser.Role, currentUser.EmployeeId);
-        ThrowIfRefused(appointment.CheckMedicalRecordAccess(actor));
+        MedicalRecordRefusal.ThrowIfRefused(appointment.CheckMedicalRecordAccess(actor), "The medical record");
         CheckInput(input);
 
         // PostgreSQL can check the overlap rule again when any column of the row changes. Without this lock, the
@@ -37,21 +37,6 @@ public sealed class UpdateMedicalRecordHandler(
         appointment.UpdateMedicalRecord(
             actor, input.Weight, input.Anamnesis, input.ExaminationNotes, input.Diagnosis);
         await appointments.SaveChangesAsync(cancellationToken);
-    }
-
-    private static void ThrowIfRefused(MedicalRecordAccess access)
-    {
-        switch (access)
-        {
-            case MedicalRecordAccess.Allowed:
-                return;
-            case MedicalRecordAccess.NotAssigned:
-                throw new ForbiddenException("Only the assigned veterinarian may change the medical record.");
-            case MedicalRecordAccess.NotInProgress:
-                throw new ConflictException("The medical record can be changed only while the appointment is in progress.");
-            default:
-                throw new InvalidOperationException($"Unknown medical record access {access}.");
-        }
     }
 
     private static void CheckInput(MedicalRecordFields input)

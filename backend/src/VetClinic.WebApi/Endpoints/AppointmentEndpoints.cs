@@ -59,6 +59,41 @@ public static class AppointmentEndpoints
             return TypedResults.Ok(ToResponse(await handler.HandleAsync(id, fields, cancellationToken), currentUser));
         }).RequireAuthorization(Policies.Veterinarian);
 
+        // BR-6, as for the medical fields. Each answers with the appointment, which has the items and the total.
+        var lineItems = endpoints.MapGroup("/api/appointments/{id:guid}/line-items")
+            .RequireAuthorization(Policies.Veterinarian);
+
+        lineItems.MapPost("/", async (
+            Guid id,
+            AddLineItemRequest request,
+            AddLineItemHandler handler,
+            ICurrentUser currentUser,
+            CancellationToken cancellationToken) =>
+        {
+            var fields = new LineItemFields(request.ServiceId, request.MedicationId, request.Quantity);
+            return TypedResults.Ok(ToResponse(await handler.HandleAsync(id, fields, cancellationToken), currentUser));
+        });
+
+        lineItems.MapPut("/{lineItemId:guid}", async (
+            Guid id,
+            Guid lineItemId,
+            ChangeLineItemRequest request,
+            ChangeLineItemHandler handler,
+            ICurrentUser currentUser,
+            CancellationToken cancellationToken) =>
+        {
+            var appointment = await handler.HandleAsync(id, lineItemId, request.Quantity, cancellationToken);
+            return TypedResults.Ok(ToResponse(appointment, currentUser));
+        });
+
+        lineItems.MapDelete("/{lineItemId:guid}", async (
+            Guid id,
+            Guid lineItemId,
+            RemoveLineItemHandler handler,
+            ICurrentUser currentUser,
+            CancellationToken cancellationToken) =>
+            TypedResults.Ok(ToResponse(await handler.HandleAsync(id, lineItemId, cancellationToken), currentUser)));
+
         // A5
         endpoints.MapGet("/api/appointments/{id:guid}/audit", async (
             Guid id, GetAuditLogHandler handler, CancellationToken cancellationToken) =>
@@ -116,7 +151,9 @@ public static class AppointmentEndpoints
             summary.Status.ToString(),
             summary.CanBeRescheduled,
             summary.MedicalRecordCanBeEditedBy(currentUser),
-            AvailableTransitions(summary, currentUser));
+            AvailableTransitions(summary, currentUser),
+            appointment.LineItems.Select(ToResponse).ToList(),
+            appointment.Total);
     }
 
     private static AppointmentListItemResponse ToListItem(AppointmentSummary appointment, ICurrentUser currentUser) => new(
@@ -142,6 +179,18 @@ public static class AppointmentEndpoints
         appointment.AvailableTransitionsFor(currentUser)
             .Select(transition => new AvailableTransitionResponse(transition.To.ToString(), transition.RequiresReason))
             .ToList();
+
+    private static LineItemResponse ToResponse(LineItemDetails item) => new(
+        item.Id,
+        item.ServiceId,
+        item.MedicationId,
+        item.Code,
+        item.Name,
+        item.Quantity,
+        item.UnitPrice,
+        item.Amount,
+        item.PerformerId,
+        item.PerformerName);
 
     private static AuditEntryResponse ToResponse(AuditEntryDetails entry) => new(
         entry.Id,

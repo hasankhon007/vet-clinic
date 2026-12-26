@@ -27,6 +27,18 @@ public interface IAppointmentStore
     /// </summary>
     Task<TransitionFacts> GetTransitionFactsAsync(Appointment appointment, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The item to change or remove, or null when this appointment has no such item. The appointment comes from
+    /// <see cref="LockAsync"/>.
+    /// </summary>
+    Task<LineItem?> FindLineItemAsync(Guid appointmentId, Guid lineItemId, CancellationToken cancellationToken);
+
+    /// <summary><see cref="SaveChangesAsync"/> stores the item.</summary>
+    void AddLineItem(LineItem item);
+
+    /// <summary><see cref="SaveChangesAsync"/> removes the item.</summary>
+    void RemoveLineItem(LineItem item);
+
     /// <exception cref="Errors.ConflictException">The veterinarian has another appointment at this time (BR-4).</exception>
     Task AddAsync(Appointment appointment, CancellationToken cancellationToken);
 

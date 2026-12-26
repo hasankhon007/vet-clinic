@@ -10,13 +10,15 @@ internal static class AppointmentAssert
     public static void Same(AppointmentResponse expected, AppointmentResponse actual) =>
         Assert.Equal(JsonSerializer.Serialize(expected), JsonSerializer.Serialize(actual));
 
-    /// <summary>Compares every field that the list has. It has all of them but the medical texts.</summary>
+    /// <summary>Compares every field that the list has. It has all of them but the medical texts and line items.</summary>
     public static void SameInList(AppointmentResponse expected, AppointmentListItemResponse actual)
     {
         var fields = JsonSerializer.SerializeToNode(expected)!.AsObject();
         Assert.True(fields.Remove(nameof(AppointmentResponse.Anamnesis)));
         Assert.True(fields.Remove(nameof(AppointmentResponse.ExaminationNotes)));
         Assert.True(fields.Remove(nameof(AppointmentResponse.Diagnosis)));
+        Assert.True(fields.Remove(nameof(AppointmentResponse.LineItems)));
+        Assert.True(fields.Remove(nameof(AppointmentResponse.Total)));
         Assert.Equal(fields.ToJsonString(), JsonSerializer.SerializeToNode(actual)!.ToJsonString());
     }
 }

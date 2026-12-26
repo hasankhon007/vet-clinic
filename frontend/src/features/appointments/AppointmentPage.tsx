@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { formatDateTime } from '../../shared/clinicTime'
 import { useClinicTimeZone, useCurrentUser } from '../auth/api'
 import { AuditLog } from './AuditLog'
+import { LineItems } from './LineItems'
 import { LoadedAppointment } from './LoadedAppointment'
 import { MedicalRecord } from './MedicalRecord'
 import { StatusActions } from './StatusActions'
@@ -56,6 +57,7 @@ export function AppointmentPage() {
             appointment={appointment}
             onUnsavedChange={setHasUnsavedRecord}
           />
+          <LineItems key={`line-items-${appointment.id}`} appointment={appointment} />
           <StatusActions
             key={appointment.id}
             appointment={appointment}

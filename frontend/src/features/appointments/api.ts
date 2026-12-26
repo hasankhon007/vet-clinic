@@ -19,6 +19,22 @@ export interface AvailableTransition {
   requiresReason: boolean
 }
 
+export interface LineItem {
+  id: string
+  /** Exactly one of serviceId and medicationId is set. */
+  serviceId: string | null
+  medicationId: string | null
+  /** Service code or medication SKU. */
+  code: string
+  name: string
+  quantity: number
+  unitPrice: number
+  /** Quantity times unit price, rounded by the server. */
+  amount: number
+  performerId: string
+  performerName: string
+}
+
 export interface Appointment {
   id: string
   petId: string
@@ -39,10 +55,13 @@ export interface Appointment {
   diagnosis: string | null
   status: AppointmentStatus
   canBeRescheduled: boolean
-  /** Whether the signed-in user may change the medical fields now. */
+  /** Whether the signed-in user may change the medical fields and line items now. */
   canEditMedicalRecord: boolean
   /** What the signed-in user may ask for next. The server can still refuse it, for example without a diagnosis. */
   availableTransitions: AvailableTransition[]
+  lineItems: LineItem[]
+  /** Of all line items. */
+  total: number
 }
 
 export interface AuditEntry {
@@ -51,14 +70,17 @@ export interface AuditEntry {
   userName: string
   /** ISO 8601 in UTC. */
   time: string
-  action: 'Booked' | 'StatusChanged'
+  action: 'Booked' | 'StatusChanged' | 'LineItemAdded' | 'LineItemQuantityChanged' | 'LineItemRemoved'
   oldValue: string | null
   newValue: string | null
   reason: string | null
 }
 
-/** The list leaves out the long medical texts. */
-export type AppointmentListItem = Omit<Appointment, 'anamnesis' | 'examinationNotes' | 'diagnosis'>
+/** The list leaves out the long medical texts and the line items. */
+export type AppointmentListItem = Omit<
+  Appointment,
+  'anamnesis' | 'examinationNotes' | 'diagnosis' | 'lineItems' | 'total'
+>
 
 export interface AppointmentList {
   items: AppointmentListItem[]
@@ -87,6 +109,13 @@ export interface MedicalRecordFields {
   anamnesis: string | null
   examinationNotes: string | null
   diagnosis: string | null
+}
+
+/** Exactly one of the two IDs is set. The server validates it. */
+export interface NewLineItem {
+  serviceId: string | null
+  medicationId: string | null
+  quantity: number | null
 }
 
 export const appointmentsKey = ['appointments']
@@ -145,4 +174,23 @@ export function changeStatus(id: string, to: AppointmentStatus, reason: string |
 
 export function saveMedicalRecord(id: string, fields: MedicalRecordFields): Promise<Appointment> {
   return apiRequest(`/api/appointments/${encodeURIComponent(id)}/medical-record`, { method: 'PUT', body: fields })
+}
+
+function lineItemsPath(appointmentId: string) {
+  return `/api/appointments/${encodeURIComponent(appointmentId)}/line-items`
+}
+
+export function addLineItem(appointmentId: string, item: NewLineItem): Promise<Appointment> {
+  return apiRequest(lineItemsPath(appointmentId), { method: 'POST', body: item })
+}
+
+export function changeLineItem(appointmentId: string, lineItemId: string, quantity: number | null): Promise<Appointment> {
+  return apiRequest(`${lineItemsPath(appointmentId)}/${encodeURIComponent(lineItemId)}`, {
+    method: 'PUT',
+    body: { quantity },
+  })
+}
+
+export function removeLineItem(appointmentId: string, lineItemId: string): Promise<Appointment> {
+  return apiRequest(`${lineItemsPath(appointmentId)}/${encodeURIComponent(lineItemId)}`, { method: 'DELETE' })
 }

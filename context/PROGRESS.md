@@ -404,3 +404,39 @@ What each increment really built, with its test results. `context/PLAN.md` holds
 - **For later increments:**
   - Increments 15 and 16: call `appointment.CheckMedicalRecordAccess(actor)` after `LockAsync`. The mapping to 403 and 409 is private in `UpdateMedicalRecordHandler`; move it out when the second handler needs it. Its messages name the medical record. Use `canEditMedicalRecord` in the UI.
   - Increment 18: the appointment list, which can be filtered by pet, has the weight but not the diagnosis, so the pet history needs its own query.
+
+## Increment 15: Line items and total
+
+- **Date:** 2026-12-27
+- **Result:** completed
+- **Built:**
+  - Endpoints for the assigned veterinarian: `POST /api/appointments/{id}/line-items` (`{ serviceId, medicationId, quantity }`), `PUT .../line-items/{lineItemId}` (`{ quantity }`) and `DELETE .../line-items/{lineItemId}`. Each answers 200 with the appointment.
+  - The single appointment has `lineItems` (`{ id, serviceId, medicationId, code, name, quantity, unitPrice, amount, performerId, performerName }`, in the order added) and `total`. The list has neither.
+  - Domain: `LineItem` (`AmountOf`, `TotalOf`), `Quantity`, `Appointment.AddLineItem` and `ChangeQuantity`; `AuditAction.LineItemAdded`, `LineItemQuantityChanged`, `LineItemRemoved`.
+  - Table `LineItems`, migration `AddLineItems`, with check constraints `CK_LineItems_ServiceOrMedication` and `CK_LineItems_Quantity`. The guard facts count the line items.
+  - UI: section "Services and medications" on the page `/appointments/:id` (`LineItems`, `LineItemForm`). README updated. No new packages.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 257 passed, Integration 546 passed, 0 failed, 0 skipped (before: 237 and 507). `npm --prefix frontend test`: 143 passed, 0 failed, 0 skipped (before: 138). `dotnet build --no-incremental`: 0 warnings, 0 errors. Frontend lint and build succeeded.
+- **Criteria:** the backend tests are in `LineItemApiTests`.
+  - Total and rules: `Items_of_150_00_and_twice_25_50_give_a_total_of_201_00_which_staff_can_read`, `Changing_the_price_list_leaves_unit_prices_and_total_unchanged`, `Inactive_item_returns_409_when_added_while_the_quantity_of_an_added_one_can_change`, `Invalid_quantity_returns_400_naming_it_when_adding_and_changing` (0, -1, 1.005 and others), `Line_amount_is_rounded_half_up` (15.00 and 0.13), `Total_adds_amounts_that_are_rounded_per_line` (0.26), `Changes_outside_InProgress_return_409_and_change_nothing` (seven statuses), `Changes_by_anyone_but_the_assigned_veterinarian_are_refused_and_change_nothing`, `Adding_changing_and_removing_are_each_recorded_with_old_and_new_value`.
+  - Sale price and performer: `Medication_is_charged_at_the_sale_price_and_the_assigned_veterinarian_performs_both_kinds`.
+  - Guards: `T3_succeeds_with_a_diagnosis_and_one_line_item_and_is_recorded`, `R2_returns_409_while_a_line_item_exists_and_succeeds_once_it_is_removed`.
+  - Frontend: group `line items` in `appointments.test.tsx`, first test `adds an item with a fractional quantity, shows the total of the server and removes it`.
+- **Manual checks:** at `http://localhost:5173`, as `admin@vetclinic.local`, add a service and a medication to the price list, book an appointment with the seeded veterinarian and check it in. As `vet@vetclinic.local`, move it to In progress, add the service and `1.5` of the medication, and check the total. Try the quantity `0` and `1.005` and read the message. Change a quantity and save. Remove an item (choose Back once first). Save a diagnosis and move it to Ready, and check that the items are read-only. As the administrator, read the items and the audit log. Not tried in a browser.
+- **Decisions and deviations:**
+  - The name and unit price of an item are copied when it is added (BR-9), and the audit texts use them, such as `Examination: 1 x 150.00`. The service code or medication SKU is still that of the price list now.
+  - Adding answers 200 with the appointment, not 201, because a line item has no address of its own to read.
+  - An unknown service or medication, or both or neither, returns 400; an inactive one 409; an unknown item, or one of another appointment, 404. Who asks and the status are checked before the input.
+  - Saving the quantity that an item already has changes and records nothing.
+  - The quantity is at most 9999999999.99, which is what the column holds. The same service or medication can be added more than once.
+  - Removing an item asks for confirmation in the UI.
+  - Line item commands lock the appointment only. They do not update its row, so the overlap constraint is not checked again and the veterinarian is not locked explicitly.
+- **For later increments:**
+  - `MedicalRecordRefusal.ThrowIfRefused` maps BR-6 to 403 and 409; increment 16 can use it.
+  - Increment 16 counts prescriptions in `AppointmentStore.GetTransitionFactsAsync`.
+  - Increment 17: `AppointmentDetails.Total` is the total. BR-12 belongs in `ChangeLineItemHandler` and `RemoveLineItemHandler`, after `LineItemChange.LockAsync`.
+  - Increment 18: vaccinations are line items whose service has the category `Vaccination`.
+- **Fixes after review (2026-12-27), asked for by the user:**
+  - A refused line item change now says `Services and medications can be changed only while the appointment is in progress.` (403: `Only the assigned veterinarian may change services and medications.`). The status codes are unchanged. `MedicalRecordRefusal.ThrowIfRefused` still holds the mapping and takes the subject of the message; the rule stays in `Appointment.CheckMedicalRecordAccess`.
+  - `LineItem.Name` is copied when the item is added. BR-9 in `TASK.md` and `PLAN.md` changed to match. Migration `AddLineItemName` gives existing items the name that the price list has when it runs.
+  - New tests: `Item_keeps_the_name_it_was_added_with_when_the_price_list_renames_it` (Domain), `Renaming_in_the_price_list_leaves_the_names_of_added_items_and_their_audit_texts_unchanged`, `LineItemNameMigrationTests.Existing_items_get_the_name_of_their_service_or_medication`, and the case 0.50 x 25.55 = 12.78 in both rounding theories. The refusal tests now check the messages. The raw SQL insert in `Database_accepts_exactly_one_of_service_and_medication` got the new required column.
+  - Checks: build 0 warnings and 0 errors, backend tests as above, frontend 143 passed, lint and build succeeded.

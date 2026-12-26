@@ -9,6 +9,9 @@ import { statusNames } from './statusNames'
 const actionNames: Record<AuditEntry['action'], string> = {
   Booked: 'Booked',
   StatusChanged: 'Status changed',
+  LineItemAdded: 'Line item added',
+  LineItemQuantityChanged: 'Line item changed',
+  LineItemRemoved: 'Line item removed',
 }
 
 // The API sends a status by its name in code.

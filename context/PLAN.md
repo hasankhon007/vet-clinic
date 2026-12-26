@@ -86,7 +86,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 12 | Appointment page: status actions and audit view | 10, 11 | completed |
 | 13 | Soft delete of owners and pets | 10 | completed |
 | 14 | Medical record fields | 12 | completed |
-| 15 | Line items and total | 7, 14 | pending |
+| 15 | Line items and total | 7, 14 | completed |
 | 16 | Prescriptions | 7, 14 | pending |
 | 17 | Payments, balance and closing | 15 | pending |
 | 18 | Pet card history | 13, 15 | pending |
@@ -448,7 +448,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] `npm --prefix frontend test` passes with tests of editable and read-only states.
 
 ### Increment 15: Line items and total
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 7, 14
 - **Covers:** BR-2, BR-6, BR-8, BR-9, BR-10, BR-17, BR-18, AC-4, AC-7, AC-8, T3, R2
 
@@ -456,7 +456,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 
 **In scope:**
 - `LineItem` (appointment, service or medication, quantity, unit price, performer) with a migration and a check that exactly one of service or medication is set.
-- API: add, change quantity, remove, under the BR-6 check. Unit price copied from service price or medication sale price; performer per A10; inactive items rejected (409).
+- API: add, change quantity, remove, under the BR-6 check. Name copied from the service or medication and unit price from service price or medication sale price; performer per A10; inactive items rejected (409).
 - Quantity is a decimal with up to two places (`numeric(12,2)`), greater than zero. Zero, negative and three-decimal values return 400.
 - Each line amount (quantity x unit price) is rounded half up (away from zero) to two places in Domain; the total is the sum of the rounded amounts, calculated by the backend and returned with the appointment.
 - Audit entry for every add, change and removal.
@@ -470,10 +470,10 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `LineItem`, total calculation in Domain.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: 1 x 150.00 and 2 x 25.50 give a total of 201.00; changing the price list afterwards leaves unit price and total unchanged; adding an inactive service or medication returns 409; quantity 0, -1 and 1.005 return 400; quantity 1.50 at 10.00 gives a line amount of 15.00; 0.50 x 0.25 gives 0.13; two such lines give a total of 0.26 (rounded per line, not on the sum); changes outside `InProgress` return 409 and by others than the assigned veterinarian 403; each change creates an audit entry with old and new values.
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: a medication whose purchase and sale prices differ is added with the sale price as unit price; the performer of an added service and medication line item is the assigned veterinarian.
-- [ ] HTTP tests show T3 succeeds with a diagnosis and one line item (and writes its audit entry), and R2 returns 409 while a line item exists.
-- [ ] `npm --prefix frontend test` passes with a test of adding an item with a fractional quantity, removing it and showing the server total.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: 1 x 150.00 and 2 x 25.50 give a total of 201.00; changing the price list afterwards leaves unit price and total unchanged; adding an inactive service or medication returns 409; quantity 0, -1 and 1.005 return 400; quantity 1.50 at 10.00 gives a line amount of 15.00; 0.50 x 0.25 gives 0.13; two such lines give a total of 0.26 (rounded per line, not on the sum); changes outside `InProgress` return 409 and by others than the assigned veterinarian 403; each change creates an audit entry with old and new values.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: a medication whose purchase and sale prices differ is added with the sale price as unit price; the performer of an added service and medication line item is the assigned veterinarian.
+- [x] HTTP tests show T3 succeeds with a diagnosis and one line item (and writes its audit entry), and R2 returns 409 while a line item exists.
+- [x] `npm --prefix frontend test` passes with a test of adding an item with a fractional quantity, removing it and showing the server total.
 
 ### Increment 16: Prescriptions
 - **Status:** pending
@@ -697,3 +697,4 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 2026-12-22 | Renumbered so the release check is last: employee deactivation 21 is now 20, pet owner screens 20 is now 21 and depends on 19 and 20. Increments 1 to 19 keep their numbers. Numbers in earlier rows are the old ones | F9 (second review) |
 | 2026-12-23 | Added BR-21 (pet date of birth not later than today in the clinic time zone) to increment 10, with a completion criterion and coverage row | New requirement from the user |
 | 2026-12-25 | Corrected the counts in increment 8: eight statuses, 64 pairs and 51 unlisted pairs | `TASK.md` section 5 has eight statuses; found while implementing increment 8 |
+| 2026-12-27 | BR-9 now copies the name as well as the unit price to a line item (increment 15); `TASK.md` changed to match | Decided by the user: renaming a service or medication must not change existing items |

@@ -81,6 +81,54 @@ namespace VetClinic.Infrastructure.Persistence.Migrations
                     b.ToTable("Appointments");
                 });
 
+            modelBuilder.Entity("VetClinic.Domain.Appointments.LineItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AppointmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("MedicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("PerformerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid?>("ServiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId");
+
+                    b.HasIndex("MedicationId");
+
+                    b.HasIndex("PerformerId");
+
+                    b.HasIndex("ServiceId");
+
+                    b.ToTable("LineItems", t =>
+                        {
+                            t.HasCheckConstraint("CK_LineItems_Quantity", "\"Quantity\" > 0");
+
+                            t.HasCheckConstraint("CK_LineItems_ServiceOrMedication", "num_nonnulls(\"ServiceId\", \"MedicationId\") = 1");
+                        });
+                });
+
             modelBuilder.Entity("VetClinic.Domain.Audit.AuditEntry", b =>
                 {
                     b.Property<long>("Id")
@@ -381,6 +429,31 @@ namespace VetClinic.Infrastructure.Persistence.Migrations
                         .HasForeignKey("VeterinarianId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("VetClinic.Domain.Appointments.LineItem", b =>
+                {
+                    b.HasOne("VetClinic.Domain.Appointments.Appointment", null)
+                        .WithMany()
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VetClinic.Domain.Catalog.Medication", null)
+                        .WithMany()
+                        .HasForeignKey("MedicationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("VetClinic.Domain.Users.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("PerformerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VetClinic.Domain.Catalog.Service", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("VetClinic.Domain.Audit.AuditEntry", b =>

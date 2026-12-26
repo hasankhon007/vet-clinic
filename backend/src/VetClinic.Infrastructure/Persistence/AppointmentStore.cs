@@ -9,9 +9,14 @@ namespace VetClinic.Infrastructure.Persistence;
 
 internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentStore
 {
-    public Task<AppointmentDetails?> FindDetailsAsync(Guid appointmentId, CancellationToken cancellationToken) =>
-        Details(dbContext.Appointments.Where(appointment => appointment.Id == appointmentId))
+    public async Task<AppointmentDetails?> FindDetailsAsync(Guid appointmentId, CancellationToken cancellationToken)
+    {
+        var appointment = await Details(dbContext.Appointments.Where(appointment => appointment.Id == appointmentId))
             .SingleOrDefaultAsync(cancellationToken);
+        return appointment is null
+            ? null
+            : appointment with { LineItems = await LineItemsAsync(appointmentId, cancellationToken) };
+    }
 
     public async Task<AppointmentPage> ListAsync(
         AppointmentFilter filter, int page, int pageSize, CancellationToken cancellationToken)
@@ -65,11 +70,23 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
             .ToListAsync(cancellationToken))
         .SingleOrDefault();
 
-    // Line items, prescriptions and payments do not exist yet. The increments that add them count them here.
-    public Task<TransitionFacts> GetTransitionFactsAsync(
-        Appointment appointment, CancellationToken cancellationToken) =>
-        Task.FromResult(new TransitionFacts(
-            appointment.Diagnosis, LineItemCount: 0, PrescriptionCount: 0, Balance: 0m));
+    // Prescriptions and payments do not exist yet. The increments that add them count them here.
+    public async Task<TransitionFacts> GetTransitionFactsAsync(
+        Appointment appointment, CancellationToken cancellationToken)
+    {
+        var lineItemCount = await dbContext.LineItems.CountAsync(
+            item => item.AppointmentId == appointment.Id, cancellationToken);
+        return new TransitionFacts(appointment.Diagnosis, lineItemCount, PrescriptionCount: 0, Balance: 0m);
+    }
+
+    public Task<LineItem?> FindLineItemAsync(
+        Guid appointmentId, Guid lineItemId, CancellationToken cancellationToken) =>
+        dbContext.LineItems.SingleOrDefaultAsync(
+            item => item.Id == lineItemId && item.AppointmentId == appointmentId, cancellationToken);
+
+    public void AddLineItem(LineItem item) => dbContext.LineItems.Add(item);
+
+    public void RemoveLineItem(LineItem item) => dbContext.LineItems.Remove(item);
 
     public Task AddAsync(Appointment appointment, CancellationToken cancellationToken)
     {
@@ -93,6 +110,29 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
             throw new ConflictException("The veterinarian has another appointment at this time.");
         }
     }
+
+    // The name and price are those of the item (BR-9). The code is that of the price list now.
+    private async Task<IReadOnlyList<LineItemDetails>> LineItemsAsync(
+        Guid appointmentId, CancellationToken cancellationToken) =>
+        await (from item in dbContext.LineItems.AsNoTracking()
+               where item.AppointmentId == appointmentId
+               join performer in dbContext.Employees on item.PerformerId equals performer.Id
+               join service in dbContext.Services on item.ServiceId equals (Guid?)service.Id into services
+               from service in services.DefaultIfEmpty()
+               join medication in dbContext.Medications on item.MedicationId equals (Guid?)medication.Id into medications
+               from medication in medications.DefaultIfEmpty()
+               orderby item.Id
+               select new LineItemDetails(
+                   item.Id,
+                   item.ServiceId,
+                   item.MedicationId,
+                   service != null ? service.Code : medication!.Sku,
+                   item.Name,
+                   item.Quantity,
+                   item.UnitPrice,
+                   item.PerformerId,
+                   performer.FullName))
+            .ToListAsync(cancellationToken);
 
     // Two projections, so that the list does not read the medical texts from the database.
     private IQueryable<AppointmentSummary> Summaries(IQueryable<Appointment> appointments) =>
