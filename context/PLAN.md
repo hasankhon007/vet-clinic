@@ -82,7 +82,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 8 | Appointment state machine | 1 | completed |
 | 9 | Booking and scheduling API | 4, 6, 8 | completed |
 | 10 | Appointments table and booking screens | 9 | completed |
-| 11 | Transition API and audit log | 9 | pending |
+| 11 | Transition API and audit log | 9 | completed |
 | 12 | Appointment page: status actions and audit view | 10, 11 | pending |
 | 13 | Soft delete of owners and pets | 10 | pending |
 | 14 | Medical record fields | 12 | pending |
@@ -353,7 +353,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: creating or updating a pet with a future date of birth returns 400; today's date in the clinic time zone is accepted.
 
 ### Increment 11: Transition API and audit log
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 9
 - **Covers:** BR-1, BR-2, BR-3, BR-18, AC-4, AC-6, T1, T2, T3, T4, T5, T6, T7, T8, T9, R1, R2, R3, R4
 
@@ -374,10 +374,10 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** audit writer for line items and payments, guard facts method, available transitions in the response.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with an HTTP success test for each edge except T3 (starting status set up directly in the database) that also checks the audit entry's user, time, old value, new value and reason. T3 cannot succeed yet because line items do not exist: a test shows it returns 409, and increment 15 adds its success test.
-- [ ] An HTTP test over all pairs of statuses returns 409 for every unlisted pair and leaves the status unchanged.
-- [ ] Tests show: veterinarian rollback returns 403; administrator rollback without a reason returns 400; with a reason it succeeds and appears in the audit endpoint; an unassigned veterinarian gets 403 on T2; pet owner gets 403; veterinarian gets 403 on the audit endpoint.
-- [ ] Tests show that updating or deleting an audit entry fails both through `AppDbContext` and through raw SQL, and no API route changes audit entries.
+- [x] `dotnet test backend/VetClinic.slnx` passes with an HTTP success test for each edge except T3 (starting status set up directly in the database) that also checks the audit entry's user, time, old value, new value and reason. T3 cannot succeed yet because line items do not exist: a test shows it returns 409, and increment 15 adds its success test.
+- [x] An HTTP test over all pairs of statuses returns 409 for every unlisted pair and leaves the status unchanged.
+- [x] Tests show: veterinarian rollback returns 403; administrator rollback without a reason returns 400; with a reason it succeeds and appears in the audit endpoint; an unassigned veterinarian gets 403 on T2; pet owner gets 403; veterinarian gets 403 on the audit endpoint.
+- [x] Tests show that updating or deleting an audit entry fails both through `AppDbContext` and through raw SQL, and no API route changes audit entries.
 
 ### Increment 12: Appointment page: status actions and audit view
 - **Status:** pending

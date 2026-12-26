@@ -51,7 +51,6 @@ public sealed class ListAppointmentsHandler(IAppointmentStore appointments, Clin
         return appointments.ListAsync(filter, page, pageSize, cancellationToken);
     }
 
-    // Only the names are accepted: Enum.TryParse would also take numbers and lists of names.
     private static AppointmentStatus? ReadStatus(string? value, Dictionary<string, string[]> errors)
     {
         if (string.IsNullOrEmpty(value))
@@ -59,12 +58,9 @@ public sealed class ListAppointmentsHandler(IAppointmentStore appointments, Clin
             return null;
         }
 
-        foreach (var status in Enum.GetValues<AppointmentStatus>())
+        if (StatusName.Find(value) is { } status)
         {
-            if (status.ToString() == value)
-            {
-                return status;
-            }
+            return status;
         }
 
         errors["status"] = ["Choose an existing status."];

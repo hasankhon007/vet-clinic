@@ -1,5 +1,6 @@
 namespace VetClinic.WebApi.Endpoints;
 
+/// <param name="AvailableTransitions">What the current user may ask for next. Asking can still fail on a data guard, such as a missing diagnosis.</param>
 public sealed record AppointmentResponse(
     Guid Id,
     Guid PetId,
@@ -13,4 +14,5 @@ public sealed record AppointmentResponse(
     DateTimeOffset EndTime,
     string Complaint,
     string Status,
-    bool CanBeRescheduled);
+    bool CanBeRescheduled,
+    IReadOnlyList<AvailableTransitionResponse> AvailableTransitions);

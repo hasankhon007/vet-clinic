@@ -1,4 +1,5 @@
 using VetClinic.Domain.Appointments;
+using VetClinic.Domain.Users;
 
 namespace VetClinic.Domain.Tests;
 
@@ -71,6 +72,28 @@ public class AppointmentTests
         Assert.Equal(60, appointment.DurationMinutes);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => appointment.Reschedule(VeterinarianId, Now.AddHours(2), 60, "Limping", later));
+    }
+
+    // BR-1
+    [Fact]
+    public void Status_changes_only_when_the_state_machine_allows_it()
+    {
+        var appointment = Book(Now.AddHours(1));
+        var administrator = new TransitionActor(Role.Administrator, AdministratorId);
+        var veterinarian = new TransitionActor(Role.Veterinarian, VeterinarianId);
+        var facts = new TransitionFacts(null, 0, 0, 0m);
+
+        var forbidden = appointment.ChangeStatus(AppointmentStatus.CheckedIn, veterinarian, null, facts);
+        var unlisted = appointment.ChangeStatus(AppointmentStatus.Closed, administrator, null, facts);
+
+        Assert.Equal(TransitionOutcome.Forbidden, forbidden.Outcome);
+        Assert.Equal(TransitionOutcome.NotListed, unlisted.Outcome);
+        Assert.Equal(AppointmentStatus.Scheduled, appointment.Status);
+
+        var allowed = appointment.ChangeStatus(AppointmentStatus.CheckedIn, administrator, null, facts);
+
+        Assert.Equal(TransitionOutcome.Allowed, allowed.Outcome);
+        Assert.Equal(AppointmentStatus.CheckedIn, appointment.Status);
     }
 
     [Theory]

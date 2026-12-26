@@ -1,9 +1,11 @@
+using VetClinic.Application.Audit;
 using VetClinic.Application.Auth;
 using VetClinic.Application.Employees;
 using VetClinic.Application.Errors;
 using VetClinic.Application.Pets;
 using VetClinic.Application.Transactions;
 using VetClinic.Domain.Appointments;
+using VetClinic.Domain.Audit;
 
 namespace VetClinic.Application.Appointments;
 
@@ -12,6 +14,7 @@ public sealed class BookAppointmentHandler(
     IAppointmentStore appointments,
     IPetStore pets,
     IEmployeeStore employees,
+    IAuditLog auditLog,
     ITransactionRunner transactions,
     ICurrentUser currentUser,
     TimeProvider clock)
@@ -74,6 +77,14 @@ public sealed class BookAppointmentHandler(
             checkedInput.DurationMinutes,
             checkedInput.Complaint,
             now);
+        // A4: saved together with the appointment.
+        auditLog.Add(new AuditEntry(
+            appointment.Id,
+            currentUser.UserId,
+            now,
+            AuditAction.Booked,
+            oldValue: null,
+            newValue: appointment.Status.ToString()));
         await appointments.AddAsync(appointment, cancellationToken);
 
         return appointment.Id;

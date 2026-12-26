@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using VetClinic.Application.Appointments;
+using VetClinic.Application.Audit;
 using VetClinic.Application.Auth;
 using VetClinic.Application.Catalog;
 using VetClinic.Application.Employees;
@@ -40,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<IServiceStore, ServiceStore>();
         services.AddScoped<IMedicationStore, MedicationStore>();
         services.AddScoped<IAppointmentStore, AppointmentStore>();
+        services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<ITransactionRunner, TransactionRunner>();
         services.AddScoped<DevelopmentSeeder>();
         services.AddJwtAuthentication(JwtSettings.From(configuration));

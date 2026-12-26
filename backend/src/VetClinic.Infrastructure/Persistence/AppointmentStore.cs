@@ -59,6 +59,12 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
             .ToListAsync(cancellationToken))
         .SingleOrDefault();
 
+    // Line items, prescriptions and payments do not exist yet. The increments that add them count them here.
+    public Task<TransitionFacts> GetTransitionFactsAsync(
+        Appointment appointment, CancellationToken cancellationToken) =>
+        Task.FromResult(new TransitionFacts(
+            appointment.Diagnosis, LineItemCount: 0, PrescriptionCount: 0, Balance: 0m));
+
     public Task AddAsync(Appointment appointment, CancellationToken cancellationToken)
     {
         dbContext.Appointments.Add(appointment);

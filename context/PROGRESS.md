@@ -286,3 +286,36 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - Increment 11 adds the available transitions to `AppointmentDetails`; the list and the page share it and its projection `AppointmentStore.Details`.
   - Increment 12 adds status actions and the audit log to `AppointmentPage`; invalidate `appointmentsKey` after a change.
   - Increment 13: `PetPicker` uses the pet search, so deleted pets leave it once the search leaves them out.
+
+## Increment 11: Transition API and audit log
+
+- **Date:** 2026-12-26
+- **Result:** completed
+- **Built:**
+  - Endpoints: `POST /api/appointments/{id}/transitions` for staff (`{ to, reason }`, 200 with the appointment) and `GET /api/appointments/{id}/audit` for administrators (`{ id, userId, userName, time, action, oldValue, newValue, reason }`, the oldest first).
+  - Appointment responses, also in the list, have `availableTransitions` (`{ to, requiresReason }`) for the user who reads them.
+  - Domain: `Appointment.ChangeStatus` (asks the state machine and is the only way to another status), `Audit/AuditEntry` and `AuditAction` (`Booked`, `StatusChanged`).
+  - Table `AuditEntries`, migration `AddAuditEntries`, with the trigger `TR_AuditEntries_AppendOnly` (added with SQL). `AppDbContext` refuses to save a changed or deleted entry.
+  - Application: `TransitionAppointmentHandler`, `Audit/GetAuditLogHandler`, `IAuditLog`, `IAppointmentStore.GetTransitionFactsAsync` (the guard facts). Infrastructure: `AuditLog`. README updated. No screens.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 224 passed, Integration 452 passed, 0 failed, 0 skipped, twice in a row (before: 218 and 334). `dotnet build --no-incremental`: 0 warnings, 0 errors. No new packages. The frontend was not changed or run.
+- **Criteria:** the tests are in `TransitionApiTests` and `AuditLogApiTests`.
+  - Edges: `Listed_transition_succeeds_for_its_actor_and_is_recorded` (12 edges, with user, time, old and new value and reason) and `T3_returns_409_naming_what_is_missing_and_changes_nothing`.
+  - Unlisted pairs: `Unlisted_transition_returns_409_and_changes_nothing` (51 pairs, each by an administrator and the assigned veterinarian). Its message is checked, so that a failed data guard cannot pass for it.
+  - Refusals and rollback: `Transition_by_the_wrong_role_returns_403_and_changes_nothing` (all 13 edges, with R1 to R4 by the veterinarian), `Missing_or_blank_reason_returns_400_and_changes_nothing`, `Audit_log_has_the_changes_of_one_appointment_the_oldest_first` (rollback with a reason), `Transition_by_an_unassigned_veterinarian_returns_403_and_changes_nothing` (T2, T3, T6, T7), `Only_staff_may_ask_for_a_transition` (pet owner 403), `Audit_log_is_read_by_administrators_only` (veterinarian 403).
+  - Immutability: `Changing_or_deleting_an_entry_through_the_context_fails`, `Changing_or_deleting_an_entry_with_SQL_fails` (UPDATE, DELETE and TRUNCATE), `No_route_changes_audit_entries`. The first two failed with the guard and the trigger temporarily removed.
+  - Added after review: `Status_and_audit_entry_are_both_discarded_when_one_cannot_be_saved` (BR-2). It failed with the two writes temporarily saved separately without a transaction, in either order. `Two_parallel_requests_for_one_transition_change_and_record_it_once` failed with the lock on the appointment temporarily removed.
+  - Also, the migration was applied, reverted and applied again on a throwaway database, which was removed.
+- **Manual checks:** none
+- **Decisions and deviations:**
+  - An unknown target status, or a reason of more than 1000 characters, returns 400 before the appointment is read, so before the 404, 409 and 403 checks.
+  - A reason given for a transition that needs none is recorded too.
+  - The trigger runs once per statement, so that it also refuses `TRUNCATE`, which the plan does not name.
+  - The ID of an audit entry is a number from the database, not a GUID as elsewhere, because it gives the order of the entries when times are equal.
+  - A transition locks the row of the veterinarian after the appointment, as increment 9 advised. `Transition_waits_for_a_booking_of_the_same_veterinarian_in_progress` failed with the lock temporarily removed.
+  - `AppointmentResponse` now holds a list, which record equality compares by reference. Existing tests compare it with `AppointmentAssert.Same`, which compares every field; no assertion was removed. The booking test now expects no transitions for the veterinarian.
+  - Appointments booked before this increment have no `Booked` entry.
+- **For later increments:**
+  - Record a change with `IAuditLog.Add` before the save of the change; both are stored together. Add values to `AuditAction` for line items (15) and payments (17). Old and new values are free text without a length limit.
+  - Until increment 17 the balance in `AppointmentStore.GetTransitionFactsAsync` is always zero, so T4 always passes its guard. Increments 15, 16 and 17 extend that method.
+  - Increment 12: `availableTransitions` does not apply the data guards. The `detail` of a 409 says what is missing; a missing reason is a field error on `reason`. The `Appointment` type in the frontend does not have the new field yet.
+  - Rows in `AuditEntries` cannot be deleted, also not by a test or a seeder, and they keep their appointment and user from being deleted.

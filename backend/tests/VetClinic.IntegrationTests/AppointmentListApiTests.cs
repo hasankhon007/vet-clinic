@@ -30,7 +30,7 @@ public class AppointmentListApiTests(ApiFixture api)
         Assert.Equal([earlier, later], Ids(list));
         Assert.Equal((1, 20, 2), (list.Page, list.PageSize, list.TotalCount));
         var single = await admin.GetFromJsonAsync<AppointmentResponse>($"/api/appointments/{earlier}", Cancellation);
-        Assert.Equal(single, list.Items[0]);
+        AppointmentAssert.Same(single!, list.Items[0]);
         Assert.False(list.Items[0].CanBeRescheduled);
         Assert.True(list.Items[1].CanBeRescheduled);
     }

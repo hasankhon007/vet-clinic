@@ -1,4 +1,5 @@
 using VetClinic.Application.Appointments;
+using VetClinic.Application.Audit;
 using VetClinic.Application.Auth;
 using VetClinic.Application.Catalog;
 using VetClinic.Application.Employees;
@@ -47,6 +48,8 @@ builder.Services.AddScoped<ListAppointmentsHandler>();
 builder.Services.AddScoped<GetAppointmentHandler>();
 builder.Services.AddScoped<BookAppointmentHandler>();
 builder.Services.AddScoped<RescheduleAppointmentHandler>();
+builder.Services.AddScoped<TransitionAppointmentHandler>();
+builder.Services.AddScoped<GetAuditLogHandler>();
 
 var app = builder.Build();
 

@@ -43,16 +43,17 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var created = (await response.Content.ReadFromJsonAsync<AppointmentResponse>(Cancellation))!;
-        Assert.Equal(
+        AppointmentAssert.Same(
             new AppointmentResponse(
                 created.Id, pet.Id, pet.Name, veterinarian, "Test Employee",
                 me.EmployeeId!.Value, "Seeded Administrator",
-                Slot, 45, Slot.AddMinutes(45), "Limping", "Scheduled", true),
+                Slot, 45, Slot.AddMinutes(45), "Limping", "Scheduled", true,
+                [new("CheckedIn", false), new("Cancelled", true)]),
             created);
         Assert.Equal(TimeSpan.Zero, created.StartTime.Offset);
         Assert.Equal($"/api/appointments/{created.Id}", response.Headers.Location?.OriginalString);
-        Assert.Equal(created, await GetAsync(admin, created.Id));
-        Assert.Equal(created, await GetAsync(vet, created.Id));
+        AppointmentAssert.Same(created, await GetAsync(admin, created.Id));
+        AppointmentAssert.Same(created with { AvailableTransitions = [] }, await GetAsync(vet, created.Id));
     }
 
     // BR-5
@@ -117,7 +118,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
 
         await AssertFieldErrorAsync(book, field);
         await AssertFieldErrorAsync(reschedule, field);
-        Assert.Equal(existing, await GetAsync(admin, existing.Id));
+        AppointmentAssert.Same(existing, await GetAsync(admin, existing.Id));
         Assert.Equal(1, await CountAsync(existing.VeterinarianId));
     }
 
@@ -157,7 +158,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
         var response = await RescheduleAsync(admin, existing.Id, Changes(request) with { DurationMinutes = null });
 
         await AssertFieldErrorAsync(response, "durationMinutes");
-        Assert.Equal(existing, await GetAsync(admin, existing.Id));
+        AppointmentAssert.Same(existing, await GetAsync(admin, existing.Id));
     }
 
     [Theory]
@@ -184,7 +185,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
 
         await AssertFieldErrorAsync(book, "veterinarianId");
         await AssertFieldErrorAsync(reschedule, "veterinarianId");
-        Assert.Equal(existing, await GetAsync(admin, existing.Id));
+        AppointmentAssert.Same(existing, await GetAsync(admin, existing.Id));
         Assert.Equal(0, await CountOfPetAsync(otherPet.Id));
     }
 
@@ -241,7 +242,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
 
         await AssertProblemAsync(book, HttpStatusCode.Conflict);
         await AssertProblemAsync(reschedule, HttpStatusCode.Conflict);
-        Assert.Equal(movable, await GetAsync(admin, movable.Id));
+        AppointmentAssert.Same(movable, await GetAsync(admin, movable.Id));
         Assert.Equal(2, await CountAsync(movable.VeterinarianId));
     }
 
@@ -330,8 +331,8 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
             EndTime = Slot.AddMinutes(35),
             Complaint = "Coughing",
         };
-        Assert.Equal(expected, await response.Content.ReadFromJsonAsync<AppointmentResponse>(Cancellation));
-        Assert.Equal(expected, await GetAsync(admin, created.Id));
+        AppointmentAssert.Same(expected, (await response.Content.ReadFromJsonAsync<AppointmentResponse>(Cancellation))!);
+        AppointmentAssert.Same(expected, await GetAsync(admin, created.Id));
     }
 
     [Fact]
@@ -359,7 +360,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
         var response = await RescheduleAsync(other, created.Id, Changes(request) with { Complaint = "Coughing" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(created with { Complaint = "Coughing" }, await GetAsync(admin, created.Id));
+        AppointmentAssert.Same(created with { Complaint = "Coughing" }, await GetAsync(admin, created.Id));
     }
 
     // A6
@@ -407,7 +408,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
         }
 
         Assert.Equal(status.ToString(), existing.Status);
-        Assert.Equal(existing, await GetAsync(admin, id));
+        AppointmentAssert.Same(existing, await GetAsync(admin, id));
     }
 
     // BR-20
@@ -425,7 +426,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
         await AssertProblemAsync(book, HttpStatusCode.Conflict);
         await AssertProblemAsync(reschedule, HttpStatusCode.Conflict);
         Assert.Equal(0, await CountAsync(deactivated.VeterinarianId.Value));
-        Assert.Equal(existing, await GetAsync(admin, existing.Id));
+        AppointmentAssert.Same(existing, await GetAsync(admin, existing.Id));
     }
 
     // BR-20
@@ -441,7 +442,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
             admin, existing.Id, Changes(request with { StartTime = Text(Slot.AddHours(1)) }));
 
         await AssertProblemAsync(response, HttpStatusCode.Conflict);
-        Assert.Equal(existing, await GetAsync(admin, existing.Id));
+        AppointmentAssert.Same(existing, await GetAsync(admin, existing.Id));
     }
 
     // BR-20: the request starts before the deactivation is committed, and must still see it.
@@ -505,8 +506,8 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
             RescheduleAsync(admin, secondBooked.Id, Changes(first)));
 
         Assert.All(responses, response => Assert.Equal(HttpStatusCode.Conflict, response.StatusCode));
-        Assert.Equal(firstBooked, await GetAsync(admin, firstBooked.Id));
-        Assert.Equal(secondBooked, await GetAsync(admin, secondBooked.Id));
+        AppointmentAssert.Same(firstBooked, await GetAsync(admin, firstBooked.Id));
+        AppointmentAssert.Same(secondBooked, await GetAsync(admin, secondBooked.Id));
     }
 
     [Fact]
@@ -540,7 +541,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
 
         Assert.Equal(expected, book.StatusCode);
         Assert.Equal(expected, reschedule.StatusCode);
-        Assert.Equal(existing, await GetAsync(admin, existing.Id));
+        AppointmentAssert.Same(existing, await GetAsync(admin, existing.Id));
         Assert.Equal(1, await CountAsync(existing.VeterinarianId));
     }
 

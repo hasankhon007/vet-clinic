@@ -113,6 +113,21 @@ public sealed class Appointment
         SetSchedule(veterinarianId, startTime, durationMinutes, complaint);
     }
 
+    /// <summary>
+    /// The only way to another status. The state machine decides (BR-1), and a refused request changes nothing.
+    /// </summary>
+    public TransitionResult ChangeStatus(
+        AppointmentStatus to, TransitionActor actor, string? reason, TransitionFacts facts)
+    {
+        var result = AppointmentStateMachine.Check(Status, to, actor, VeterinarianId, reason, facts);
+        if (result.Outcome == TransitionOutcome.Allowed)
+        {
+            Status = to;
+        }
+
+        return result;
+    }
+
     [MemberNotNull(nameof(Complaint))]
     private void SetSchedule(Guid veterinarianId, DateTimeOffset startTime, int durationMinutes, string complaint)
     {
