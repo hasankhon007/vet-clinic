@@ -1,0 +1,256 @@
+# Implementation Progress
+
+What each increment really built, with its test results. `context/PLAN.md` holds the plan and the status of each increment. New entries go at the end.
+
+## Increment 1: Backend foundation: database, errors, test projects
+
+- **Date:** 2026-12-23
+- **Result:** completed
+- **Built:**
+  - `compose.yaml` (service `db`, `postgres:17`, bound to 127.0.0.1:5432), `.env.example` (`POSTGRES_PASSWORD`, `ConnectionStrings__Database`), `.config/dotnet-tools.json` (`dotnet-ef` 10.0.16).
+  - `AppDbContext` in `Infrastructure/Persistence`, empty migration `InitialCreate`, `AddInfrastructure(configuration)` and `MigrateDatabaseAsync()` in `Infrastructure/DependencyInjection.cs`.
+  - `ValidationException`, `NotFoundException`, `ForbiddenException`, `ConflictException` in `Application/Errors`; `ApplicationExceptionHandler` in `WebApi/Errors`; status code pages for bodiless error responses.
+  - `/api/health` now checks the database. No business endpoints, tables or screens.
+  - `VetClinic.Domain.Tests` and `VetClinic.IntegrationTests` (`ApiFixture`, one PostgreSQL container per run).
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 1 passed, Integration 12 passed, 0 failed, 0 skipped. Before the increment there were no test projects and the build succeeded.
+- **Criteria:**
+  - Build: `dotnet build backend/VetClinic.slnx` succeeded with 0 warnings and 0 errors.
+  - Tests: `HealthTests.Health_with_a_migrated_database_returns_200_Healthy` and `ProblemDetailsTests.Unhandled_application_error_returns_its_status_as_problem_details` (409 case) pass.
+  - Run by the README: on a copy of `git ls-files -co --exclude-standard`, with `.env` from `.env.example`, `docker compose up -d --wait` and `dotnet run`, `curl /api/health` returned `Healthy` 200; after `docker compose stop db` it returned `Unhealthy` 503. A throwaway Compose project name was used and its volume removed.
+  - Secrets: `git grep --untracked` for password, secret, key and token assignments found only the placeholder in `.env.example`, variable references and code identifiers.
+- **Manual checks:** none
+- **Decisions and deviations:**
+  - Packages: `Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.4 (database provider), `Microsoft.EntityFrameworkCore.Relational` 10.0.16 (keeps EF Core on one version), `...HealthChecks.EntityFrameworkCore` 10.0.16 (database health check), `Microsoft.EntityFrameworkCore.Design` 10.0.16 (migrations tooling), `Microsoft.AspNetCore.Mvc.Testing` 10.0.16, `Testcontainers.PostgreSql` 4.17.0, `xunit.v3` 3.2.2, `xunit.runner.visualstudio` 3.1.5, `Microsoft.NET.Test.Sdk` 18.0.1 (tests). EF Core 11 was not used because it does not target .NET 10.
+  - The connection string in `.env.example` refers to `${POSTGRES_PASSWORD}`, so the password is filled in once.
+  - The README uses `docker compose up -d --wait`, so the API does not start before the database accepts connections.
+  - The Domain test project checks that Domain references only the base class library, as there are no domain types yet.
+- **For later increments:**
+  - Throw the `Application/Errors` types for 400, 403, 404 and 409; their messages are returned to the client as `detail`. `ValidationException` takes errors keyed by field name.
+  - Integration tests take `ApiFixture` as a constructor argument. The database is shared by the whole run, so each test must create its own data.
+  - `dotnet ef` commands need the variables from `.env` exported. On an empty database EF Core logs one failed `__EFMigrationsHistory` query at startup; this is expected.
+
+## Increment 2: Sign-in API, roles and seeded accounts
+
+- **Date:** 2026-12-23
+- **Result:** completed
+- **Built:**
+  - Domain: `Role`, `User`, `Employee` in `Domain/Users`. Tables `Users` (unique `Email`) and `Employees` (unique `UserId`, `IsActive` default true), migration `AddUsersAndEmployees`.
+  - Endpoints: `POST /api/auth/login` (`{ email, password }` to `{ accessToken, expiresAt }`), `GET /api/auth/me` (`{ id, email, role, employeeId }`, role as its name).
+  - Application `Auth`: `SignInHandler`, `GetCurrentUserHandler`, `UserAccount` (`MayBeUsed`), `ICurrentUser`, `IUserAccounts`, `IPasswordHashing`, `IAccessTokenIssuer`; `AuthenticationFailedException` (401).
+  - Infrastructure: JWT bearer setup, per-request `AccountCheck`, `DevelopmentSeeder`, `TimeProvider` registration.
+  - WebApi: `Policies` (`Administrator`, `Veterinarian`, `Staff`, `AnyRole`), fallback policy requiring authentication, `HttpCurrentUser`.
+  - New variables `Jwt__SigningKey` and `Seed__Password` in `.env.example` and the README.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 7 passed, Integration 51 passed, 0 failed, 0 skipped. Before the increment: Domain 1, Integration 12, all passed. `dotnet build backend/VetClinic.slnx --no-incremental`: 0 warnings, 0 errors.
+- **Criteria:**
+  - Sign-in and roles: `AuthTests.Seeded_account_signs_in_and_me_returns_its_role` (three roles), `Wrong_password_and_unknown_email_return_the_same_401`, `Request_without_a_token_returns_401_as_problem_details`, `RolePolicyTests.Role_policy_admits_only_its_roles` (403 cases, on test routes that use the application's policies).
+  - Enumeration: `EndpointAuthorizationTests` passes. With the role policy temporarily removed from `/api/auth/me` it failed.
+  - Deactivation: `AuthTests.Deactivated_employee_loses_the_issued_token_and_cannot_sign_in` (administrator and veterinarian). With the account check temporarily removed it failed.
+  - Seed: `StartupTests.Starting_again_does_not_duplicate_or_change_the_seeded_accounts`. Also on a copy of `git ls-files -co --exclude-standard` with a throwaway Compose project: the API was started twice, both times the three accounts signed in and the database held 3 users and 2 employees. The project and its volume were removed.
+- **Manual checks:** none
+- **Decisions and deviations:**
+  - Packages in Infrastructure: `Microsoft.AspNetCore.Authentication.JwtBearer` 10.0.16 (JWT validation and issuing), `Microsoft.Bcl.Cryptography` 10.0.16 (overrides the 10.0.2 that JwtBearer brings in, which has a known vulnerability, GHSA-jhxf-6qff-p2jg), and a framework reference to `Microsoft.AspNetCore.App` (for `PasswordHasher<T>`).
+  - Access tokens last 8 hours and carry only the user ID. Role and employee ID are read from the database on each request.
+  - A staff account without an active employee record cannot be used.
+  - Emails are stored trimmed and in lower case, so sign-in ignores letter case.
+  - Because of the fallback policy, an anonymous request to an unknown route now returns 401, not 404. `ProblemDetailsTests` now signs in before calling its test routes; its assertions are unchanged.
+  - Handlers are registered in `Program.cs`, so Application needs no dependency injection package.
+  - `ApiFixture` now starts the host when the run begins, so that parallel derived factories do not seed at the same time.
+  - Fix after review: sign-in with an unknown email now verifies the password against a dummy hash, so it costs the same as a wrong password (`AuthTests.Sign_in_with_an_unknown_email_still_verifies_the_password`; Integration now 52 passed).
+- **For later increments:**
+  - Every endpoint needs `.RequireAuthorization(Policies.X)`, or `EndpointAuthorizationTests` fails. Register new handlers in `Program.cs`.
+  - Increment 13 adds the deleted owner case to `UserAccount.MayBeUsed` and to the query in `Infrastructure/Persistence/UserAccounts.cs`.
+  - Test helpers on `ApiFixture`: `CreateClientAsync(role)`, `SignedInAsync(client, email)`, `CreateUserAsync(role)`, `SeededEmail(role)`, `Password`.
+  - A local `.env` created before this increment needs `Jwt__SigningKey` and `Seed__Password`, or the API and `dotnet ef` do not start (`dotnet ef` needs only the signing key and the connection string).
+
+## Increment 3: Frontend foundation and sign-in screen
+
+- **Date:** 2026-12-23
+- **Result:** completed
+- **Built:**
+  - `shared/api`: `apiRequest`/`apiSend` (adds the token, reads problem details into `ApiError` with `fieldErrors`, ends the session on a 401), the token store in `session.ts`, `useSession`. `shared/queryClient.ts`.
+  - `shared/ui`: `TextField` (label and field errors), `Button`, `ErrorMessage`, `LoadingState`.
+  - `features/auth`: `SignInPage`, `useCurrentUser`, `RequireSession`, `RequireRole`. `features/health`: `ApiStatus`, shown on the sign-in page.
+  - `features/layout`: `AppLayout` with sign-out, `pages.ts` (paths, titles and allowed roles), home, placeholder and not-found pages.
+  - Test utilities in `src/test`: `setup.ts`, `fakeApi.ts` (fakes `fetch`), `renderApp.tsx`.
+  - Tailwind CSS through `@tailwindcss/vite`; `npm test` script (`vitest run`). README updated. No backend changes.
+- **Tests:** `npm --prefix frontend test`: 15 passed, 0 failed, 0 skipped (there were no frontend tests before). Backend, run before the increment: Domain 7 passed, Integration 52 passed.
+- **Criteria:**
+  - Build, lint, test: all three succeeded, in the repository and, after `npm ci`, on a copy of `git ls-files -co --exclude-standard`.
+  - Tests: `App.test.tsx`: `successful sign-in as ... opens the layout of that role` (three roles), `a 401 shows the message of the server and stays on sign-in`, `... without a token shows sign-in`.
+  - Seeded accounts: with the API and the Vite server running, headless Chrome at `http://localhost:5173` signed in as `admin@`, `vet@` and `owner@vetclinic.local`. Navigation: administrator Appointments, Owners, Pets, Employees, Services, Medications; veterinarian the same without Employees; pet owner My profile, My pets, My appointments, My payments. A wrong password showed the server's message, and `/owners` without a token led to `/sign-in`.
+- **Manual checks:** at `http://localhost:5173`, sign in with each of the three seeded accounts, check the navigation, and sign out.
+- **Decisions and deviations:**
+  - Packages: `react-router` 8.5 (routing), `@tanstack/react-query` 5 (server state), `tailwindcss` and `@tailwindcss/vite` 4 (styling), and for tests `vitest` 5, `jsdom` 31, `@testing-library/react` 16, `@testing-library/dom` 10 (its peer) and `@testing-library/user-event` 14.
+  - The README now asks for Node.js 22.22.2+, 24.15+ or 26+ (was 22.12+), as `react-router` and `jsdom` require it.
+  - The token is kept in `sessionStorage`: it survives a reload and ends when the tab is closed. A new tab asks for sign-in again.
+  - The pages in the navigation of each role are a choice of this increment: veterinarians see Services and Medications (staff may read them) but not Employees.
+- **For later increments:**
+  - Send every request with `apiRequest` (JSON answer) or `apiSend` (body not needed). `ApiError.fieldErrors` goes to `TextField`'s `errors`.
+  - To build a page, give its path in `App.tsx` its own element instead of `PlaceholderPage`, keeping `RequireRole`. Sub-routes such as a detail page need their own route with `RequireRole`.
+  - `useCurrentUser()` returns the signed-in user under the protected routes. The query cache is cleared when the session ends.
+  - Tests use `fakeApi` with keys such as `'GET /api/owners'` (the path includes the query string) and `renderApp(path)`; `startSession('token')` signs in.
+
+## Increment 4: Employee management
+
+- **Date:** 2026-12-23
+- **Result:** completed
+- **Built:**
+  - Endpoints, administrator only: `GET /api/employees`, `GET /api/employees/{id}`, `POST /api/employees` (`{ fullName, role, specialization, email, password }`, 201), `PUT /api/employees/{id}` (`{ fullName, specialization }`). Responses: `{ id, fullName, role, specialization, email, isActive }`.
+  - `GET /api/veterinarians` for staff: `{ id, fullName, isActive }`, including deactivated ones, ordered by name.
+  - Domain: `Employee.Update`, `Employee.IsEmployeeRole`, `Employee.MayHaveSpecialization`, field length constants on `Employee` and `User`.
+  - Application `Employees` (one handler per use case, `IEmployeeStore`), `Infrastructure/Persistence/EmployeeStore`. No schema change and no migration.
+  - UI: `features/employees` with the list (`/employees`), the new form (`/employees/new`) and the edit form (`/employees/:id`); `shared/ui/SelectField`.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 10 passed, Integration 90 passed, 0 failed, 0 skipped (before: 7 and 52). `npm --prefix frontend test`: 27 passed, 0 failed, 0 skipped (before: 15). `dotnet build --no-incremental`: 0 warnings, 0 errors. Frontend lint and build succeeded.
+- **Criteria:**
+  - Create, sign-in and refusals: in `EmployeeApiTests`, `Created_employee_is_returned_and_can_sign_in_with_the_role`, `Specialization_for_an_administrator_returns_400_and_creates_nothing`, `Email_of_any_account_in_another_letter_case_returns_409_and_creates_nothing`, `Only_an_administrator_may_manage_employees`.
+  - Update: `Updated_name_and_specialization_are_returned_by_a_following_get`, `Rejected_update_of_an_administrator_returns_400_and_changes_nothing`, `Update_leaves_role_email_password_and_active_flag_unchanged`.
+  - Form: `employees.test.tsx`, `shows validation errors of the server next to their fields`.
+  - UI creation: `employees.test.tsx`, `creates a veterinarian, who then appears in the list`, and a successful build. With a throwaway database, the create, list and veterinarian requests were also sent through the Vite proxy to the running API (201, 400, 200). Not tried in a browser.
+- **Manual checks:** sign in at `http://localhost:5173` as `admin@vetclinic.local`, open Employees, create a veterinarian and see it in the list; edit its name and specialization; sign out and sign in as the new veterinarian.
+- **Decisions and deviations:**
+  - Full name and specialization allow up to 200 characters (the column sizes). The initial password needs at least 8 characters, as the seed password does.
+  - Specialization is optional for a veterinarian, as in increment 2. A blank one is stored as none, so a blank one for an administrator is not an error.
+  - The list and get endpoints for employees are for administrators only; veterinarians use `/api/veterinarians`.
+  - A duplicate email is refused by a check and, for simultaneous requests, by the unique index.
+- **For later increments:**
+  - Increment 5 creates owner logins: the email and password checks are in `CreateEmployeeHandler` and can be moved where both use them. `EmployeeStore.AddAsync` shows how the unique email index becomes a 409.
+  - Booking screens (10) should offer only veterinarians with `isActive` true.
+  - A new built page goes into `pageElements` in `App.tsx`. `SelectField` is available for choices.
+
+## Increment 5: Owner management and search
+
+- **Date:** 2026-12-23
+- **Result:** completed
+- **Built:**
+  - Domain: `Owners/Owner` (`Update`, `LinkLogin`, `DeletedAt`) and `Owners/PhoneNumber.TryNormalize` (A7). Table `Owners`, migration `AddOwners`: indexes `IX_Owners_Phone`, `IX_Owners_Phone_Active` (unique where `DeletedAt` is null) and `IX_Owners_UserId` (unique). `UserId` is a concurrency token, so simultaneous requests cannot give one owner two accounts.
+  - Endpoints: `GET /api/owners?search=` and `GET /api/owners/{id}` for staff; `POST /api/owners` (201), `PUT /api/owners/{id}` (`{ fullName, phone, email }`) and `POST /api/owners/{id}/login` (`{ email, password }`, 200) for administrators. Responses: `{ id, fullName, phone, email, loginEmail }`.
+  - Application `Owners` (one handler per use case, `IOwnerStore`), `Infrastructure/Persistence/OwnerStore`. The email and password checks moved to `Application/Auth/AccountInput`, used by employees and owners.
+  - The seeder adds `Seeded Pet Owner` (`+998900000001`), linked to the seeded pet owner account, also to a database that already has that account.
+  - UI: `features/owners` with search (`/owners?search=`), detail with the create-login form (`/owners/:id`), new (`/owners/new`) and edit (`/owners/:id/edit`). README updated.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 33 passed, Integration 128 passed, 0 failed, 0 skipped (before: 10 and 90). `npm --prefix frontend test`: 40 passed, 0 failed, 0 skipped (before: 27). `dotnet build --no-incremental`: 0 warnings, 0 errors. Frontend lint and build succeeded.
+- **Criteria:**
+  - Phone, uniqueness, search and refusals: in `OwnerApiTests`, `Phone_with_spaces_and_dashes_is_stored_as_plus_and_digits`, `Missing_or_invalid_field_returns_400_naming_it_on_create_and_update`, `Phone_of_another_active_owner_returns_409_and_creates_nothing`, `Phone_of_a_deleted_owner_can_be_used_again` (`DeletedAt` set directly), `Search_finds_an_owner_by_part_of_the_name_in_another_letter_case_and_by_phone`, `Only_an_administrator_may_change_owners_and_create_logins`, `Owners_are_read_by_staff_only`.
+  - Update: `Updated_name_phone_and_email_are_returned_by_a_following_get`, `Changing_the_phone_to_another_active_owners_phone_returns_409_and_changes_nothing`, `Saving_an_owner_with_their_own_unchanged_phone_succeeds`.
+  - Login: `Created_login_signs_in_as_a_pet_owner`, `Login_with_an_email_of_any_account_returns_409_and_creates_nothing`, `Second_login_for_an_owner_returns_409_and_creates_nothing`, `Only_an_administrator_may_change_owners_and_create_logins` (veterinarian 403). `Simultaneous_logins_for_one_owner_create_one_account` failed with the concurrency token temporarily removed.
+  - Frontend tests: `owners.test.tsx`, groups `owner search`, `owner form` and `create-login form` (`shows that the email is already used`).
+  - UI search and creation: `owners.test.tsx`, `says that a phone has no match, and creates the owner`, and a successful build. With a throwaway database, the search and create requests were also sent through the Vite proxy to the running API (empty result, 201, then found; veterinarian create 403). Not tried in a browser.
+- **Manual checks:** sign in at `http://localhost:5173` as `admin@vetclinic.local`, open Owners, search a new phone number such as `+998 90 111 22 33`, see that nothing matches, and create the owner; edit them; create their login, sign out and sign in with it. As `vet@vetclinic.local`, open Owners and an owner and check that nothing can be changed.
+- **Decisions and deviations:**
+  - One search field serves name and phone. A phone matches only as a whole number with its leading `+` (A7, A8); spaces, dashes and brackets in the search are ignored.
+  - The owner's contact email is separate from the login email, is not unique and keeps its letter case.
+  - Full name allows up to 200 characters, as for employees. The initial password needs at least 8 characters.
+  - The owner list is not paginated, as neither `TASK.md` nor the plan asks for it.
+  - If an owner entered by hand already has the seeded phone number, the seeder adds no record.
+- **For later increments:**
+  - Nothing sets `DeletedAt` yet. Increment 13 must add the rest: leave deleted owners out of search (`OwnerStore.SearchAsync`), mark them in the response of get, answer 409 to update and create-login on them, and block their sign-in.
+  - `OwnerStore.SaveChangesAsync` turns a concurrent change of `UserId` and a duplicate active phone into 409.
+  - Increment 6 adds pets to `OwnerDetailPage`; `LoadedOwner` handles its loading and error states.
+  - `ILike` searches need the pattern characters escaped, as `OwnerStore.EscapeLike` does.
+
+## Increment 6: Pet management and search
+
+- **Date:** 2026-12-23
+- **Result:** completed
+- **Built:**
+  - Domain: `Pets/Pet` (`Update` has no owner, A18; `DeletedAt`), `Species` (Dog, Cat, Other), `Sex` (Male, Female, Unknown) and `ChipNumber.Normalize`. Table `Pets`, migration `AddPets`: extension `pg_trgm`, indexes `IX_Pets_ChipNumber`, `IX_Pets_ChipNumber_Active` (unique where `DeletedAt` is null), `IX_Pets_Name` (GIN trigram) and `IX_Pets_OwnerId`.
+  - Endpoints: `GET /api/pets?search=&ownerId=` and `GET /api/pets/{id}` for staff; `POST /api/pets` (`{ ownerId, name, species, breed, sex, dateOfBirth, coloring, chipNumber }`, 201) and `PUT /api/pets/{id}` (the same without `ownerId`) for administrators. Responses add `id` and `ownerName`.
+  - Application `Pets` (one handler per use case, `IPetStore`), `Infrastructure/Persistence/PetStore`. `LikePattern` now holds the `ILIKE` escaping used by owners and pets.
+  - UI: `features/pets` with search (`/pets?search=`), pet page (`/pets/:id`), new (`/owners/:id/pets/new`) and edit (`/pets/:id/edit`) forms, and the pet list on the owner page. `shared/ui/SearchForm` moved out of the owner list. README updated.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 47 passed, Integration 165 passed, 0 failed, 0 skipped (before: 33 and 128). `npm --prefix frontend test`: 50 passed, 0 failed, 0 skipped (before: 40). `dotnet build --no-incremental`: 0 warnings, 0 errors. Frontend lint and build succeeded. No new packages.
+- **Criteria:**
+  - Uniqueness, search and refusals: in `PetApiTests`, `Chip_number_of_another_active_pet_returns_409_and_creates_nothing`, `Two_pets_without_a_chip_number_are_allowed`, `Chip_number_of_a_deleted_pet_can_be_used_again` (`DeletedAt` set directly), `Search_finds_a_pet_by_part_of_the_name_ignoring_case_and_by_chip_number`, `Only_an_administrator_may_change_pets` (veterinarian 403 on create and update; pet owner 403 on both) and `Pets_are_read_by_staff_only` (pet owner 403 on list and get).
+  - Update: `Updated_fields_are_returned_by_a_following_get_and_the_owner_stays`, `Changing_the_chip_number_to_another_active_pets_returns_409_and_changes_nothing`, `Saving_a_pet_with_its_own_unchanged_chip_number_succeeds`.
+  - Frontend tests: `pets.test.tsx`, groups `pet search` and `pet form`.
+  - UI adding and finding: `pets.test.tsx`, `adds a pet to an owner, which is then found by part of its name`, and a successful build. With a throwaway database, create (201), duplicate chip (409), veterinarian create (403) and search by part of the name were also sent through the Vite proxy to the running API. Not tried in a browser.
+- **Manual checks:** sign in at `http://localhost:5173` as `admin@vetclinic.local`, open Owners and an owner, choose Add pet, save it, then open Pets and search part of its name and its chip number; edit the pet. As `vet@vetclinic.local`, open the same owner and pet and check that nothing can be changed.
+- **Decisions and deviations:**
+  - Only the chip number is optional, as in `TASK.md` section 3; breed, date of birth and coloring are required. Name, breed and coloring allow up to 200 characters.
+  - `TASK.md` does not list the values of sex. They are Male, Female and Unknown.
+  - The date of birth is not checked against today, so a future date is accepted. No requirement asks for the check, and the clinic time zone that would define "today" arrives in increment 10.
+  - A chip number is stored without spaces and dashes and in upper case, at most 32 characters, with no required format. Search matches the whole stored value (A8).
+  - A missing or unknown owner on create returns 400 on `ownerId`.
+  - The pet list is not paginated, as neither `TASK.md` nor the plan asks for it.
+  - The fake API in `owners.test.tsx` now answers the pet list of the owner page; no assertion changed.
+- **For later increments:**
+  - Nothing sets `Pet.DeletedAt` yet. Increment 13 must leave deleted pets out of `PetStore.SearchAsync` (search and owner page), mark them in the response of get, answer 409 to update, and refuse a pet for a deleted owner (`PetStore.OwnerExistsAsync` and `CreatePetHandler`).
+  - The booking pet search (10) can use `GET /api/pets?search=`; the response has `ownerName`.
+  - Increment 18 adds history to `PetDetailPage`; `LoadedPet` handles its loading and error states.
+
+## Increment 7: Price list: services and medications
+
+- **Date:** 2026-12-25
+- **Result:** completed. A first attempt on the same day was blocked before any code was written, because the Docker daemon was not running and all integration tests failed. The user started Docker and the increment was run again from the beginning.
+- **Built:**
+  - Domain `Catalog`: `Service`, `Medication` (`Update`, `Activate`, `Deactivate`), `ServiceCategory` (Examination, Vaccination, Diagnostics, Surgery, Other), `Price.IsValid` (BR-10) and `CatalogCode.Normalize`. Tables `Services` (unique `IX_Services_Code`) and `Medications` (unique `IX_Medications_Sku`), prices `numeric(12,2)`, migration `AddPriceList`.
+  - Endpoints for staff: `GET /api/services?active=` and `GET /api/services/{id}`; for administrators: `POST /api/services` (201), `PUT /api/services/{id}`, `POST /api/services/{id}/activate` and `/deactivate` (200, no body needed). The same six under `/api/medications`. Without `active` the list has all items.
+  - Bodies: service `{ code, name, category, durationMinutes, price }`, medication `{ sku, name, dosageForm, purchasePrice, salePrice }`. Responses add `id` and `isActive`.
+  - Application `Catalog` (one handler per use case, `IServiceStore`, `IMedicationStore`), `Infrastructure/Persistence/ServiceStore` and `MedicationStore`.
+  - UI: `features/catalog` with the lists (`/services`, `/medications`), new (`/new`) and edit (`/:id/edit`) forms, and activation with a confirmation before deactivating. README updated.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 74 passed, Integration 247 passed, 0 failed, 0 skipped (before: 47 and 165). `npm --prefix frontend test`: 74 passed, 0 failed, 0 skipped (before: 50). `dotnet build --no-incremental`: 0 warnings, 0 errors. Frontend lint and build succeeded. No new packages.
+- **Criteria:** the tests are in `ServiceApiTests` and `MedicationApiTests`, which have the same cases.
+  - Refusals and deactivation: `Code_of_another_service_returns_409_and_creates_nothing` and `Sku_of_another_medication_...`; `Missing_or_invalid_field_returns_400_naming_it_on_create_and_update` (prices 10.005, 0.001 and -0.01); `Deactivated_..._leaves_the_active_list_stays_readable_and_can_be_reactivated`; `No_delete_route_exists`; `Only_an_administrator_may_change_...` (veterinarian 403 on create, update, activate and deactivate).
+  - Update and reactivation: `Updated_fields_are_returned_by_a_following_get_and_the_active_flag_stays`, `Changing_the_..._to_one_already_in_use_returns_409_and_changes_nothing`, `Saving_a_..._with_its_own_unchanged_..._succeeds`, and the deactivation test above for the reactivated item.
+  - Frontend: `catalog.test.tsx`, for both lists: `creates an item, which then appears in the list`, `edits an item in a form filled with its values`, `deactivates an item only after a confirmation, and activates it again`.
+  - Also, with a throwaway database, create, duplicate, invalid, deactivate, active-only list, get and DELETE (405) requests were sent through the Vite proxy to the running API. The pages were not tried in a browser.
+- **Manual checks:** sign in at `http://localhost:5173` as `admin@vetclinic.local`, open Services, create one, edit its price, deactivate it (cancel once first) and activate it again; do the same under Medications. As `vet@vetclinic.local`, check that both lists can be read and nothing can be changed.
+- **Decisions and deviations:**
+  - Codes and SKUs are trimmed and stored in upper case, at most 50 characters, so letter case does not make two items of one. An inactive item keeps its code. A service and a medication may share one.
+  - All fields are required. A price of zero is allowed. The duration is in whole minutes, above zero. Name and dosage form allow up to 200 characters.
+  - The sale price may be lower than the purchase price, as no requirement forbids it.
+  - The lists in the UI show all items with their status; the `active` filter is only in the API. The lists are not paginated, as neither `TASK.md` nor the plan asks for it.
+- **For later increments:**
+  - Pickers for line items (15) and prescriptions (16) use `GET /api/services?active=true` and `GET /api/medications?active=true`. The server must still refuse inactive items (`IsActive`).
+  - `useServices` and `useMedications` load all items, including inactive ones. Give the pickers their own query under the same key prefix, so that a change in the price list refreshes them.
+  - `ActivationAction` holds the inline confirmation; move it to `shared/ui` when deletion (13) or employee deactivation (20) needs one.
+
+## Increment 8: Appointment state machine
+
+- **Date:** 2026-12-25
+- **Result:** completed
+- **Built:** in `Domain/Appointments`: `AppointmentStatus` (eight statuses), `AppointmentStateMachine` with `Check` (decides about one transition) and `GetAvailable` (transitions of a user from a status), and their types `TransitionActor`, `TransitionFacts`, `TransitionResult`, `TransitionOutcome`, `GuardFailure` and `AvailableTransition`. No endpoints, tables or screens.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 196 passed, Integration 247 passed, 0 failed, 0 skipped (before: 74 and 247). `dotnet build --no-incremental`: 0 warnings, 0 errors. No new packages. The frontend was not changed or run.
+- **Criteria:** the tests are in `AppointmentStateMachineTests`.
+  - Success of each edge: `Listed_edge_is_allowed_for_its_actor_when_its_guards_are_met` (13 cases).
+  - Guards: `Edge_is_forbidden_for_every_other_actor` (13 edges, three other actors each), `Missing_or_blank_reason_is_refused` (T6, T8, T9, R1 to R4), `T3_without_a_diagnosis_or_a_line_item_fails_its_guard`, `T4_with_a_balance_other_than_zero_fails_its_guard`, `R2_with_a_line_item_or_a_prescription_fails_its_guard`.
+  - All pairs: `Only_the_listed_pairs_are_accepted` passes for 64 pairs, not the 49 of the plan (see below): 13 are accepted and 51 are not listed, including all 16 out of `Closed` and `Cancelled`.
+  - References: `VetClinic.Domain.csproj` has no package, project or framework reference, and `DomainDependencyTests` passes.
+- **Manual checks:** none
+- **Decisions and deviations:**
+  - The plan says seven statuses, 49 pairs and 36 unlisted ones. `TASK.md` section 5 has eight statuses, so there are 64 pairs and 51 unlisted ones. `TASK.md` was followed. The criterion was ticked for all pairs; its text in the plan is unchanged and needs a correction.
+  - `GetAvailable` does not apply the data guards. A user is offered T3 without a diagnosis, for example, and learns from the refusal what is missing, as increment 12 shows guard failures from problem details.
+  - When a data guard fails, the result lists every failure, not only the first.
+  - Any balance other than zero fails T4, also a negative one.
+- **For later increments:**
+  - Increment 11 maps `TransitionOutcome`: `NotListed` 409, `Forbidden` 403, `ReasonRequired` 400, `GuardFailed` 409. The messages for `GuardFailure` are to be written there. `Check` already runs its checks in that order.
+  - Pass the stored diagnosis as it is; the state machine treats blank text as missing. `assignedVeterinarianId` is the employee ID, not the user ID.
+
+## Increment 9: Booking and scheduling API
+
+- **Date:** 2026-12-25
+- **Result:** completed
+- **Built:**
+  - Domain: `Appointments/Appointment` (`Reschedule`, `MayBeRescheduled`, `MayMoveTo`, `MayStartAt`, `IsValidDuration`) with all fields of `TASK.md` section 3. Table `Appointments`, migration `AddAppointments`: extension `btree_gist`, exclusion constraint `EX_Appointments_NoOverlap` (added with SQL), indexes on pet, veterinarian and administrator.
+  - Endpoints: `GET /api/appointments/{id}` for staff; `POST /api/appointments` (`{ petId, veterinarianId, startTime, durationMinutes, complaint }`, 201) and `PUT /api/appointments/{id}` (the same without `petId`) for administrators. Responses: `{ id, petId, petName, veterinarianId, veterinarianName, administratorId, administratorName, startTime, durationMinutes, endTime, complaint, status }`.
+  - Application `Appointments` (one handler per use case, `IAppointmentStore`) and `Transactions/ITransactionRunner`; `IEmployeeStore.LockAsync`. Infrastructure: `AppointmentStore`, `TransactionRunner`. README updated. No screens.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 207 passed, Integration 308 passed, 0 failed, 0 skipped, three runs in a row (before: 196 and 247). `dotnet build --no-incremental`: 0 warnings, 0 errors. No new packages. The frontend was not changed or run.
+- **Criteria:** the tests are in `AppointmentApiTests`.
+  - Scheduling rules: `Overlap_returns_409_on_booking_and_rescheduling_and_changes_nothing`, `Appointments_back_to_back_are_booked_and_rescheduled`, `Cancelled_appointment_does_not_block_its_slot`, `Appointment_may_start_now_but_not_a_second_earlier`, `Omitted_duration_gives_30_minutes`, `Changing_time_duration_veterinarian_or_complaint_outside_Scheduled_returns_409` (seven statuses), `Only_an_administrator_may_book_and_reschedule`.
+  - Invalid input: `Missing_or_invalid_field_returns_400_naming_it_on_booking_and_rescheduling` (duration 0 and -1, start in the past), `Assignee_who_is_not_a_veterinarian_returns_400_on_booking_and_rescheduling`, `Start_that_has_passed_can_be_kept_but_not_moved_within_the_past`. Each compares the appointment before and after.
+  - Deactivated veterinarian: `Deactivated_veterinarian_returns_409_on_booking_and_rescheduling`, `Rescheduling_that_keeps_a_deactivated_veterinarian_returns_409`. `Booking_and_rescheduling_wait_for_a_deactivation_in_progress` failed with the row lock temporarily removed.
+  - Parallel requests: `Two_parallel_requests_for_one_slot_book_one_appointment`. It and the overlap tests failed with the constraint temporarily disabled.
+- **Manual checks:** none
+- **Decisions and deviations:**
+  - Only the database constraint decides about overlaps; there is no second check in code. Its violation becomes the 409.
+  - `startTime` must be ISO 8601 with an offset or `Z`. Without one it returns 400, as it would otherwise be read in the time zone of the server.
+  - The complaint is required, at most 2000 characters, as `TASK.md` does not mark it optional.
+  - The default of 30 minutes applies to booking only. A `PUT` without a duration returns 400, so that leaving it out cannot shorten an appointment. There is no maximum duration.
+  - An unknown pet or a wrong assignee returns 400; a deleted pet returns 409, following A19. An appointment that is not `Scheduled` returns 409 before its input is checked.
+  - The responsible administrator is stored as an employee ID, like the veterinarian, and does not change when another administrator reschedules.
+  - Rescheduling locks the current veterinarian as well as the new one, in ID order. Otherwise two appointments that swap veterinarians at the same time can deadlock.
+  - The weight column is `numeric(8,3)`, in kilograms, as `TASK.md` gives no unit. The four medical fields are stored but not in the response yet.
+  - `FixedClock` moved from `AuthTests` to its own file; no assertion changed.
+- **For later increments:**
+  - A command that changes an appointment runs inside `ITransactionRunner.RunAsync` and starts with `IAppointmentStore.LockAsync`. Employees are locked after the appointment, with `IEmployeeStore.LockAsync`.
+  - Increment 11: a status change makes PostgreSQL check the overlap constraint again. Locking the veterinarian after the appointment keeps it from deadlocking with a simultaneous booking.
+  - Increment 13 must lock the pet row in `BookAppointmentHandler`, which now only reads it.
+  - Test helpers: `ApiFixture.CreateAppointmentAsync(status, veterinarianId, startTime)`, `CreateVeterinarianAsync()` and `CreatePetAsync()`. `FixedTimeApi` (a class fixture) is the API with its clock at 2030-01-07 09:00 UTC.

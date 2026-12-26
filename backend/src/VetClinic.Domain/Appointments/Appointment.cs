@@ -1,0 +1,134 @@
+using System.Diagnostics.CodeAnalysis;
+
+namespace VetClinic.Domain.Appointments;
+
+/// <summary>A visit of a pet to a veterinarian. The pet and the administrator who booked it do not change (A6).</summary>
+public sealed class Appointment
+{
+    /// <summary>BR-5: used when no duration is given.</summary>
+    public const int DefaultDurationMinutes = 30;
+
+    public const int MaxComplaintLength = 2000;
+
+    /// <param name="administratorId">Employee ID of the administrator who books.</param>
+    /// <param name="now">The current time. The appointment cannot start before it.</param>
+    public Appointment(
+        Guid petId,
+        Guid veterinarianId,
+        Guid administratorId,
+        DateTimeOffset startTime,
+        int durationMinutes,
+        string complaint,
+        DateTimeOffset now)
+    {
+        if (petId == Guid.Empty)
+        {
+            throw new ArgumentException("An appointment has a pet.", nameof(petId));
+        }
+
+        if (administratorId == Guid.Empty)
+        {
+            throw new ArgumentException("An appointment has a responsible administrator.", nameof(administratorId));
+        }
+
+        if (!MayStartAt(startTime, now))
+        {
+            throw new ArgumentOutOfRangeException(nameof(startTime));
+        }
+
+        Id = Guid.NewGuid();
+        PetId = petId;
+        AdministratorId = administratorId;
+        Status = AppointmentStatus.Scheduled;
+        SetSchedule(veterinarianId, startTime, durationMinutes, complaint);
+    }
+
+    // Used by EF Core, so that stored values are not checked again when they are read.
+    private Appointment()
+    {
+        Complaint = string.Empty;
+    }
+
+    public Guid Id { get; private set; }
+
+    public Guid PetId { get; private set; }
+
+    /// <summary>Employee ID of the assigned veterinarian.</summary>
+    public Guid VeterinarianId { get; private set; }
+
+    /// <summary>Employee ID of the responsible administrator.</summary>
+    public Guid AdministratorId { get; private set; }
+
+    /// <summary>In UTC, as all times.</summary>
+    public DateTimeOffset StartTime { get; private set; }
+
+    public int DurationMinutes { get; private set; }
+
+    /// <summary>Always the start plus the duration. Stored, because the database compares it to find overlaps (BR-4).</summary>
+    public DateTimeOffset EndTime { get; private set; }
+
+    public string Complaint { get; private set; }
+
+    public string? Anamnesis { get; private set; }
+
+    public string? ExaminationNotes { get; private set; }
+
+    /// <summary>Weight of the pet in kilograms.</summary>
+    public decimal? Weight { get; private set; }
+
+    public string? Diagnosis { get; private set; }
+
+    public AppointmentStatus Status { get; private set; }
+
+    /// <summary>BR-5: the schedule can be changed only while the appointment is scheduled.</summary>
+    public bool MayBeRescheduled => Status == AppointmentStatus.Scheduled;
+
+    /// <summary>BR-5: an appointment cannot be booked in the past.</summary>
+    public static bool MayStartAt(DateTimeOffset startTime, DateTimeOffset now) => startTime >= now;
+
+    /// <summary>Whether the duration is positive and the end is still a date that can be represented.</summary>
+    public static bool IsValidDuration(DateTimeOffset startTime, int durationMinutes) =>
+        durationMinutes > 0 && TimeSpan.FromMinutes(durationMinutes) <= DateTimeOffset.MaxValue - startTime;
+
+    /// <summary>The past-time rule applies only to a start that is changed (A6).</summary>
+    public bool MayMoveTo(DateTimeOffset startTime, DateTimeOffset now) =>
+        startTime == StartTime || MayStartAt(startTime, now);
+
+    public void Reschedule(
+        Guid veterinarianId, DateTimeOffset startTime, int durationMinutes, string complaint, DateTimeOffset now)
+    {
+        if (!MayBeRescheduled)
+        {
+            throw new InvalidOperationException("Only a scheduled appointment can be rescheduled.");
+        }
+
+        if (!MayMoveTo(startTime, now))
+        {
+            throw new ArgumentOutOfRangeException(nameof(startTime));
+        }
+
+        SetSchedule(veterinarianId, startTime, durationMinutes, complaint);
+    }
+
+    [MemberNotNull(nameof(Complaint))]
+    private void SetSchedule(Guid veterinarianId, DateTimeOffset startTime, int durationMinutes, string complaint)
+    {
+        if (veterinarianId == Guid.Empty)
+        {
+            throw new ArgumentException("An appointment has a veterinarian.", nameof(veterinarianId));
+        }
+
+        if (!IsValidDuration(startTime, durationMinutes))
+        {
+            throw new ArgumentOutOfRangeException(nameof(durationMinutes));
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(complaint);
+
+        VeterinarianId = veterinarianId;
+        StartTime = startTime.ToUniversalTime();
+        DurationMinutes = durationMinutes;
+        EndTime = StartTime.AddMinutes(durationMinutes);
+        Complaint = complaint.Trim();
+    }
+}
