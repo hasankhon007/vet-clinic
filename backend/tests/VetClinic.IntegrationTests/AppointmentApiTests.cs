@@ -593,10 +593,11 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
         Assert.Equal(field, Assert.Single(problem.GetProperty("errors").EnumerateObject()).Name);
     }
 
+    // Reads pg_locks, because pg_stat_activity does not show connections opened after its first use in a transaction.
     private static async Task<bool> BlocksAnotherSessionAsync(AppDbContext dbContext) =>
         await dbContext.Database
             .SqlQuery<int>(
-                $"""SELECT count(*)::int AS "Value" FROM pg_stat_activity WHERE pg_backend_pid() = ANY (pg_blocking_pids(pid))""")
+                $"""SELECT count(*)::int AS "Value" FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid))""")
             .SingleAsync(Cancellation) > 0;
 
     /// <summary>A booking of a new pet with a new veterinarian for <see cref="Slot"/>.</summary>
