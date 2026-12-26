@@ -15,7 +15,7 @@ internal sealed class OwnerStore(AppDbContext dbContext) : IOwnerStore
     public async Task<IReadOnlyList<OwnerDetails>> SearchAsync(
         string? text, string? phone, CancellationToken cancellationToken)
     {
-        IQueryable<Owner> owners = dbContext.Owners;
+        var owners = dbContext.Owners.Where(owner => owner.DeletedAt == null);
         if (text is not null)
         {
             var pattern = LikePattern.Containing(text);
@@ -30,8 +30,12 @@ internal sealed class OwnerStore(AppDbContext dbContext) : IOwnerStore
     public Task<OwnerDetails?> FindDetailsAsync(Guid ownerId, CancellationToken cancellationToken) =>
         Details(dbContext.Owners.Where(owner => owner.Id == ownerId)).SingleOrDefaultAsync(cancellationToken);
 
-    public Task<Owner?> FindAsync(Guid ownerId, CancellationToken cancellationToken) =>
-        dbContext.Owners.SingleOrDefaultAsync(owner => owner.Id == ownerId, cancellationToken);
+    // The query is not composed further, so that PostgreSQL gets the lock clause at its end.
+    public async Task<Owner?> LockAsync(Guid ownerId, CancellationToken cancellationToken) =>
+        (await dbContext.Owners
+            .FromSql($"""SELECT * FROM "Owners" WHERE "Id" = {ownerId} FOR UPDATE""")
+            .ToListAsync(cancellationToken))
+        .SingleOrDefault();
 
     public Task<bool> IsPhoneInUseAsync(string phone, Guid? exceptOwnerId, CancellationToken cancellationToken) =>
         dbContext.Owners.AnyAsync(
@@ -88,5 +92,6 @@ internal sealed class OwnerStore(AppDbContext dbContext) : IOwnerStore
             owner.FullName,
             owner.Phone,
             owner.Email,
-            user == null ? null : user.Email);
+            user == null ? null : user.Email,
+            owner.DeletedAt != null);
 }

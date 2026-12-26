@@ -209,12 +209,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
     {
         using var admin = await fixedTime.CreateClientAsync(Role.Administrator);
         var request = await ValidRequestAsync();
-        // Deletion itself comes with increment 13.
-        await using (var scope = api.Factory.Services.CreateAsyncScope())
-        {
-            await Database(scope).Pets.Where(pet => pet.Id == request.PetId)
-                .ExecuteUpdateAsync(set => set.SetProperty(pet => pet.DeletedAt, Now), Cancellation);
-        }
+        (await admin.DeleteAsync($"/api/pets/{request.PetId}", Cancellation)).EnsureSuccessStatusCode();
 
         var response = await BookAsync(admin, request);
 

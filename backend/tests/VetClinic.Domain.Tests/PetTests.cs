@@ -67,4 +67,20 @@ public class PetTests
             () => pet.Update("Max", Species.Dog, "Beagle", Sex.Male, tomorrow, "Brown", null, Today));
         Assert.Equal(("Rex", Born), (pet.Name, pet.DateOfBirth));
     }
+
+    // BR-15
+    [Fact]
+    public void Deleted_pet_keeps_its_data_and_cannot_be_changed_again()
+    {
+        var pet = new Pet(Guid.NewGuid(), "Rex", Species.Dog, "Beagle", Sex.Male, Born, "Brown", Today, "AB12");
+        var deletedAt = new DateTimeOffset(2026, 1, 15, 14, 0, 0, TimeSpan.FromHours(5));
+
+        pet.Delete(deletedAt);
+
+        Assert.Throws<InvalidOperationException>(
+            () => pet.Update("Max", Species.Dog, "Beagle", Sex.Male, Born, "Brown", null, Today));
+        Assert.Throws<InvalidOperationException>(() => pet.Delete(deletedAt.AddDays(1)));
+        Assert.Equal(("Rex", "AB12"), (pet.Name, pet.ChipNumber));
+        Assert.Equal((deletedAt, TimeSpan.Zero), (pet.DeletedAt!.Value, pet.DeletedAt.Value.Offset));
+    }
 }

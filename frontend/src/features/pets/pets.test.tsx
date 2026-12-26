@@ -11,6 +11,7 @@ const owner = {
   phone: '+998901234567',
   email: null,
   loginEmail: null,
+  isDeleted: false,
 }
 
 const rex: Pet = {
@@ -24,6 +25,7 @@ const rex: Pet = {
   dateOfBirth: '2020-05-17',
   coloring: 'Brown',
   chipNumber: '981000000000001',
+  isDeleted: false,
 }
 
 type Routes = Parameters<typeof fakeApi>[0]
@@ -231,5 +233,69 @@ describe('pet pages for a veterinarian', () => {
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeDefined()
     expect(api.requests.some((r) => r.path.startsWith('/api/pets'))).toBe(false)
+  })
+})
+
+describe('pet deletion', () => {
+  // AC-13
+  it('deletes the pet only after a confirmation, after which it is marked and gone from the list', async () => {
+    let stored = rex
+    const api = signedInAs('Administrator', {
+      'GET /api/pets': () => json(stored.isDeleted ? [] : [stored]),
+      'GET /api/pets/pet-1': () => json(stored),
+      'DELETE /api/pets/pet-1': () => {
+        stored = { ...rex, isDeleted: true }
+        return new Response(null, { status: 204 })
+      },
+    })
+    const { user } = renderApp('/pets/pet-1')
+    const deletions = () => api.requests.filter((r) => r.method === 'DELETE')
+
+    await user.click(await screen.findByRole('button', { name: 'Delete pet' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete pet' }))
+    expect(dialog.getByText(/^Rex will leave .* This cannot be undone\.$/)).toBeDefined()
+    await user.click(dialog.getByRole('button', { name: 'Back' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(deletions()).toHaveLength(0)
+
+    await user.click(screen.getByRole('button', { name: 'Delete pet' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete pet' }))
+
+    expect(await screen.findByText('This pet is deleted.')).toBeDefined()
+    expect(deletions()).toHaveLength(1)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete pet' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull()
+
+    await user.click(screen.getByRole('link', { name: 'Pets' }))
+    expect(await screen.findByText('There are no pets yet.')).toBeDefined()
+  })
+
+  // BR-16
+  it('shows why the pet cannot be deleted and keeps it', async () => {
+    const refused = 'The pet has an appointment that is not closed or cancelled, and cannot be deleted.'
+    signedInAs('Administrator', {
+      'GET /api/pets/pet-1': () => json(rex),
+      'DELETE /api/pets/pet-1': () => problem(409, { detail: refused }),
+    })
+    const { user } = renderApp('/pets/pet-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Delete pet' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.click(dialog.getByRole('button', { name: 'Delete pet' }))
+
+    expect((await dialog.findByRole('alert')).textContent).toBe(refused)
+    await user.click(dialog.getByRole('button', { name: 'Back' }))
+    expect(screen.getByRole('link', { name: 'Edit' })).toBeDefined()
+    expect(screen.queryByText('This pet is deleted.')).toBeNull()
+  })
+
+  // BR-18
+  it('is not offered to a veterinarian', async () => {
+    signedInAs('Veterinarian', { 'GET /api/pets/pet-1': () => json(rex) })
+    renderApp('/pets/pet-1')
+
+    expect(await screen.findByRole('heading', { name: 'Rex' })).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Delete pet' })).toBeNull()
   })
 })

@@ -53,5 +53,21 @@ public class OwnerTests
         Assert.Null(owner.UserId);
     }
 
+    // BR-15
+    [Fact]
+    public void Deleted_owner_keeps_its_data_and_cannot_be_changed_again()
+    {
+        var owner = new Owner("Ann Lee", "+998901234567");
+        var deletedAt = new DateTimeOffset(2026, 1, 15, 14, 0, 0, TimeSpan.FromHours(5));
+
+        owner.Delete(deletedAt);
+
+        Assert.Throws<InvalidOperationException>(() => owner.Update("Ann Park", "+998900000000", null));
+        Assert.Throws<InvalidOperationException>(() => owner.LinkLogin(Account(Role.PetOwner)));
+        Assert.Throws<InvalidOperationException>(() => owner.Delete(deletedAt.AddDays(1)));
+        Assert.Equal(("Ann Lee", "+998901234567", null), (owner.FullName, owner.Phone, owner.UserId));
+        Assert.Equal((deletedAt, TimeSpan.Zero), (owner.DeletedAt!.Value, owner.DeletedAt.Value.Offset));
+    }
+
     private static User Account(Role role) => new("ann@example.com", "hash", role);
 }

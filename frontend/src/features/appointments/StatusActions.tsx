@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '../../shared/ui/Button'
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
 import { ErrorMessage } from '../../shared/ui/ErrorMessage'
 import {
   appointmentKey,
@@ -10,7 +11,6 @@ import {
   type AppointmentStatus,
   type AvailableTransition,
 } from './api'
-import { ConfirmDialog } from './ConfirmDialog'
 import { ReasonDialog } from './ReasonDialog'
 import { statusNames } from './statusNames'
 

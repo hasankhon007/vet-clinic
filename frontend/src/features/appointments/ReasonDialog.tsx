@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ApiError } from '../../shared/api/ApiError'
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
 import { TextAreaField } from '../../shared/ui/TextAreaField'
-import { ConfirmDialog } from './ConfirmDialog'
 
 interface ReasonDialogProps {
   /** Names the change. Also the label of the button that makes it. */

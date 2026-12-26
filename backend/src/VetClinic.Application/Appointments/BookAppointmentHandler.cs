@@ -38,7 +38,8 @@ public sealed class BookAppointmentHandler(
     private async Task<Guid> BookAsync(
         Guid administratorId, Guid? petId, AppointmentFields input, CancellationToken cancellationToken)
     {
-        var pet = petId is { } id ? await pets.FindAsync(id, cancellationToken) : null;
+        // Locked, so that the pet cannot be deleted while being booked (BR-16).
+        var pet = petId is { } id ? await pets.LockAsync(id, cancellationToken) : null;
         // Locked, so that the veterinarian cannot be deactivated while being booked (BR-20).
         var veterinarian = input.VeterinarianId is { } veterinarianId
             ? (await employees.LockAsync([veterinarianId], cancellationToken)).SingleOrDefault()

@@ -17,6 +17,7 @@ const rex = {
   dateOfBirth: '2020-05-17',
   coloring: 'Brown',
   chipNumber: null,
+  isDeleted: false,
 }
 
 const veterinarians = [

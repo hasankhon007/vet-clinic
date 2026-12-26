@@ -11,6 +11,9 @@ public interface IAppointmentStore
     Task<AppointmentPage> ListAsync(
         AppointmentFilter filter, int page, int pageSize, CancellationToken cancellationToken);
 
+    /// <summary>Whether any of these pets has an appointment that is not in a terminal status (BR-16).</summary>
+    Task<bool> AnyOpenAsync(Guid[] petIds, CancellationToken cancellationToken);
+
     /// <summary>
     /// The appointment to change, with its row locked until the transaction ends. Every command that changes an
     /// appointment calls this first, inside <see cref="Transactions.ITransactionRunner"/>.

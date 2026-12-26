@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
-import { Button } from '../../shared/ui/Button'
-import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { Button } from './Button'
+import { ErrorMessage } from './ErrorMessage'
 
 interface ConfirmDialogProps {
   /** Names the change. Also the label of the button that makes it. */

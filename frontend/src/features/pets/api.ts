@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { apiRequest } from '../../shared/api/client'
+import { apiRequest, apiSend } from '../../shared/api/client'
 
 export const speciesOptions = ['Dog', 'Cat', 'Other'] as const
 export const sexOptions = ['Male', 'Female', 'Unknown'] as const
@@ -19,6 +19,8 @@ export interface Pet {
   dateOfBirth: string
   coloring: string
   chipNumber: string | null
+  /** A deleted pet is only found by ID and cannot be changed. */
+  isDeleted: boolean
 }
 
 /** What a form sends. The server validates it, so a choice not yet made is sent as an empty text. */
@@ -66,4 +68,8 @@ export function createPet(ownerId: string, pet: PetFields): Promise<Pet> {
 
 export function updatePet(id: string, pet: PetFields): Promise<Pet> {
   return apiRequest(`/api/pets/${encodeURIComponent(id)}`, { method: 'PUT', body: pet })
+}
+
+export function deletePet(id: string): Promise<Response> {
+  return apiSend(`/api/pets/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

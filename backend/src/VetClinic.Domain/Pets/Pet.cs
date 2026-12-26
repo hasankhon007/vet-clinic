@@ -76,6 +76,7 @@ public sealed class Pet
         string? chipNumber,
         DateOnly today)
     {
+        ThrowIfDeleted();
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(breed);
         ArgumentException.ThrowIfNullOrWhiteSpace(coloring);
@@ -101,5 +102,20 @@ public sealed class Pet
         DateOfBirth = dateOfBirth;
         Coloring = coloring.Trim();
         ChipNumber = Pets.ChipNumber.Normalize(chipNumber);
+    }
+
+    /// <summary>Deletes the pet for good. The record stays, so that past appointments can still be read (BR-15).</summary>
+    public void Delete(DateTimeOffset now)
+    {
+        ThrowIfDeleted();
+        DeletedAt = now.ToUniversalTime();
+    }
+
+    private void ThrowIfDeleted()
+    {
+        if (DeletedAt is not null)
+        {
+            throw new InvalidOperationException("A deleted pet cannot be changed.");
+        }
     }
 }

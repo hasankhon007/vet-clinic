@@ -37,11 +37,18 @@ public static class OwnerEndpoints
             return TypedResults.Ok(ToResponse(owner));
         });
 
+        writes.MapDelete("/{id:guid}", async (
+            Guid id, DeleteOwnerHandler handler, CancellationToken cancellationToken) =>
+        {
+            await handler.HandleAsync(id, cancellationToken);
+            return TypedResults.NoContent();
+        });
+
         return endpoints;
     }
 
     private static OwnerFields ToFields(OwnerRequest request) => new(request.FullName, request.Phone, request.Email);
 
     private static OwnerResponse ToResponse(OwnerDetails owner) =>
-        new(owner.Id, owner.FullName, owner.Phone, owner.Email, owner.LoginEmail);
+        new(owner.Id, owner.FullName, owner.Phone, owner.Email, owner.LoginEmail, owner.IsDeleted);
 }

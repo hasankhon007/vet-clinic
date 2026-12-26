@@ -39,6 +39,7 @@ public sealed class Owner
     [MemberNotNull(nameof(FullName), nameof(Phone))]
     public void Update(string fullName, string phone, string? email)
     {
+        ThrowIfDeleted();
         ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
         if (!PhoneNumber.TryNormalize(phone, out var normalized))
         {
@@ -53,6 +54,7 @@ public sealed class Owner
     public void LinkLogin(User user)
     {
         ArgumentNullException.ThrowIfNull(user);
+        ThrowIfDeleted();
 
         if (user.Role != Role.PetOwner)
         {
@@ -65,5 +67,20 @@ public sealed class Owner
         }
 
         UserId = user.Id;
+    }
+
+    /// <summary>Deletes the owner for good. The record stays, so that past appointments can still be read (BR-15).</summary>
+    public void Delete(DateTimeOffset now)
+    {
+        ThrowIfDeleted();
+        DeletedAt = now.ToUniversalTime();
+    }
+
+    private void ThrowIfDeleted()
+    {
+        if (DeletedAt is not null)
+        {
+            throw new InvalidOperationException("A deleted owner cannot be changed.");
+        }
     }
 }

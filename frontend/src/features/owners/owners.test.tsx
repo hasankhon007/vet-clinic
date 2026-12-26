@@ -11,6 +11,7 @@ const ann: Owner = {
   phone: '+998901234567',
   email: 'ann@example.com',
   loginEmail: null,
+  isDeleted: false,
 }
 
 type Routes = Parameters<typeof fakeApi>[0]
@@ -239,5 +240,72 @@ describe('create-login form', () => {
 
     expect(await screen.findByText('ann.login@example.com')).toBeDefined()
     expect(screen.queryByRole('form', { name: 'Create login' })).toBeNull()
+  })
+})
+
+describe('owner deletion', () => {
+  // BR-16
+  it('deletes the owner only after a confirmation, and then shows them as deleted', async () => {
+    let stored = ann
+    const api = signedInAs('Administrator', {
+      'GET /api/owners/owner-1': () => json(stored),
+      'DELETE /api/owners/owner-1': () => {
+        stored = { ...ann, isDeleted: true }
+        return new Response(null, { status: 204 })
+      },
+    })
+    const { user } = renderApp('/owners/owner-1')
+    const deletions = () => api.requests.filter((r) => r.method === 'DELETE')
+
+    await user.click(await screen.findByRole('button', { name: 'Delete owner' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete owner' }))
+    expect(dialog.getByText(/^Ann Lee and all their pets .* This cannot be undone\.$/)).toBeDefined()
+    await user.click(dialog.getByRole('button', { name: 'Back' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(deletions()).toHaveLength(0)
+
+    await user.click(screen.getByRole('button', { name: 'Delete owner' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete owner' }))
+
+    expect(await screen.findByText('This owner and their pets are deleted.')).toBeDefined()
+    expect(deletions()).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: 'Ann Lee' })).toBeDefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete owner' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Add pet' })).toBeNull()
+    expect(screen.queryByRole('form', { name: 'Create login' })).toBeNull()
+  })
+
+  // BR-16
+  it('shows why the owner cannot be deleted and keeps them', async () => {
+    const refused = 'The owner has a pet with an appointment that is not closed or cancelled, and cannot be deleted.'
+    signedInAs('Administrator', {
+      'GET /api/owners/owner-1': () => json(ann),
+      'DELETE /api/owners/owner-1': () => problem(409, { detail: refused }),
+    })
+    const { user } = renderApp('/owners/owner-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Delete owner' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.click(dialog.getByRole('button', { name: 'Delete owner' }))
+
+    expect((await dialog.findByRole('alert')).textContent).toBe(refused)
+    await user.click(dialog.getByRole('button', { name: 'Back' }))
+    expect(screen.getByRole('link', { name: 'Edit' })).toBeDefined()
+    expect(screen.queryByText('This owner and their pets are deleted.')).toBeNull()
+
+    // The message belongs to the last attempt.
+    await user.click(screen.getByRole('button', { name: 'Delete owner' }))
+    expect(within(screen.getByRole('dialog')).queryByRole('alert')).toBeNull()
+  })
+
+  // BR-18
+  it('is not offered to a veterinarian', async () => {
+    signedInAs('Veterinarian', { 'GET /api/owners/owner-1': () => json(ann) })
+    renderApp('/owners/owner-1')
+
+    expect(await screen.findByRole('heading', { name: 'Ann Lee' })).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Delete owner' })).toBeNull()
   })
 })

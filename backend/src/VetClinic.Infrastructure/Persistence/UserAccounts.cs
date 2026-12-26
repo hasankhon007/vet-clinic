@@ -16,12 +16,15 @@ internal sealed class UserAccounts(AppDbContext dbContext) : IUserAccounts
         (from user in users.AsNoTracking()
          join employee in dbContext.Employees on user.Id equals employee.UserId into employees
          from employee in employees.DefaultIfEmpty()
+         join owner in dbContext.Owners on (Guid?)user.Id equals owner.UserId into owners
+         from owner in owners.DefaultIfEmpty()
          select new UserAccount(
              user.Id,
              user.Email,
              user.PasswordHash,
              user.Role,
              employee == null ? null : employee.Id,
-             employee != null && employee.IsActive))
+             employee != null && employee.IsActive,
+             owner != null && owner.DeletedAt != null))
         .SingleOrDefaultAsync(cancellationToken);
 }

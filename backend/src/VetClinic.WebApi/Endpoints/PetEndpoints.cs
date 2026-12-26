@@ -49,6 +49,13 @@ public static class PetEndpoints
             return TypedResults.Ok(ToResponse(await handler.HandleAsync(id, fields, cancellationToken)));
         });
 
+        writes.MapDelete("/{id:guid}", async (
+            Guid id, DeletePetHandler handler, CancellationToken cancellationToken) =>
+        {
+            await handler.HandleAsync(id, cancellationToken);
+            return TypedResults.NoContent();
+        });
+
         return endpoints;
     }
 
@@ -62,5 +69,6 @@ public static class PetEndpoints
         pet.Sex.ToString(),
         pet.DateOfBirth,
         pet.Coloring,
-        pet.ChipNumber);
+        pet.ChipNumber,
+        pet.IsDeleted);
 }

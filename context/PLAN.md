@@ -84,7 +84,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 10 | Appointments table and booking screens | 9 | completed |
 | 11 | Transition API and audit log | 9 | completed |
 | 12 | Appointment page: status actions and audit view | 10, 11 | completed |
-| 13 | Soft delete of owners and pets | 10 | pending |
+| 13 | Soft delete of owners and pets | 10 | completed |
 | 14 | Medical record fields | 12 | pending |
 | 15 | Line items and total | 7, 14 | pending |
 | 16 | Prescriptions | 7, 14 | pending |
@@ -401,7 +401,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] In the UI: administrator checks in (T1), veterinarian starts (T2), holds with a reason (T6) and resumes (T7), and the administrator sees those entries in the audit log.
 
 ### Increment 13: Soft delete of owners and pets
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 10
 - **Covers:** BR-15, BR-16, BR-18, AC-13
 
@@ -422,9 +422,9 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** consistent soft-delete filtering that appointment history queries bypass.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: deletion returns 409 for an owner or pet with an appointment in each non-terminal status; succeeds with only `Closed` and `Cancelled` ones; owner deletion sets `deletedAt` on all their pets; deleted records are missing from list and search; staff get 200 for their past appointments; booking a deleted pet returns 409; a deleted owner cannot sign in; a token issued to an owner before deletion returns 401; veterinarians get 403.
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: staff get 200 for a deleted owner and a deleted pet by ID; updating or deleting a deleted owner or pet returns 409; creating a pet or a login for a deleted owner returns 409 and creates nothing.
-- [ ] `npm --prefix frontend test` passes with a test of the delete confirmation and the 409 message.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: deletion returns 409 for an owner or pet with an appointment in each non-terminal status; succeeds with only `Closed` and `Cancelled` ones; owner deletion sets `deletedAt` on all their pets; deleted records are missing from list and search; staff get 200 for their past appointments; booking a deleted pet returns 409; a deleted owner cannot sign in; a token issued to an owner before deletion returns 401; veterinarians get 403.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: staff get 200 for a deleted owner and a deleted pet by ID; updating or deleting a deleted owner or pet returns 409; creating a pet or a login for a deleted owner returns 409 and creates nothing.
+- [x] `npm --prefix frontend test` passes with a test of the delete confirmation and the 409 message.
 
 ### Increment 14: Medical record fields
 - **Status:** pending

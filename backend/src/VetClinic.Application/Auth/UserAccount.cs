@@ -9,10 +9,14 @@ public sealed record UserAccount(
     string PasswordHash,
     Role Role,
     Guid? EmployeeId,
-    bool IsEmployeeActive)
+    bool IsEmployeeActive,
+    bool IsOwnerDeleted)
 {
     /// <summary>
-    /// BR-20: staff need an active employee record. Checked at sign-in and on every authenticated request.
+    /// BR-20: staff need an active employee record. A pet owner may not be deleted (A14). Checked at sign-in and on
+    /// every authenticated request.
     /// </summary>
-    public bool MayBeUsed => Role == Role.PetOwner || (EmployeeId is not null && IsEmployeeActive);
+    public bool MayBeUsed => Role == Role.PetOwner
+        ? !IsOwnerDeleted
+        : EmployeeId is not null && IsEmployeeActive;
 }

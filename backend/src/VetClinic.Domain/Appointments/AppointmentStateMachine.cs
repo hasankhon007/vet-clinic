@@ -33,6 +33,10 @@ public static class AppointmentStateMachine
         new(AppointmentStatus.Paid, AppointmentStatus.Ready, PermittedActor.Administrator, RequiresReason: true),
     ];
 
+    /// <summary>The statuses without a way out. An appointment in any other status is still open.</summary>
+    public static IReadOnlyList<AppointmentStatus> TerminalStatuses { get; } =
+        [.. Enum.GetValues<AppointmentStatus>().Where(status => Edges.All(edge => edge.From != status))];
+
     /// <summary>
     /// Decides about one transition. The checks run in this order: listed, permitted actor, reason, data guards.
     /// A blank reason or diagnosis counts as missing.

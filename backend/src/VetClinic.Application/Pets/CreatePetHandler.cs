@@ -1,16 +1,31 @@
 using VetClinic.Application.Errors;
+using VetClinic.Application.Owners;
+using VetClinic.Application.Transactions;
 using VetClinic.Domain.Clinic;
 using VetClinic.Domain.Pets;
 
 namespace VetClinic.Application.Pets;
 
-public sealed class CreatePetHandler(IPetStore pets, ClinicTimeZone clinic, TimeProvider clock)
+public sealed class CreatePetHandler(
+    IPetStore pets, IOwnerStore owners, ITransactionRunner transactions, ClinicTimeZone clinic, TimeProvider clock)
 {
     public async Task<PetDetails> HandleAsync(Guid? ownerId, PetFields input, CancellationToken cancellationToken)
     {
+        var petId = Guid.Empty;
+        await transactions.RunAsync(
+            async () => petId = await CreateAsync(ownerId, input, cancellationToken), cancellationToken);
+
+        return await pets.FindDetailsAsync(petId, cancellationToken)
+            ?? throw new NotFoundException("The pet does not exist.");
+    }
+
+    private async Task<Guid> CreateAsync(Guid? ownerId, PetFields input, CancellationToken cancellationToken)
+    {
+        // Locked, so that no active pet can end up under a deleted owner (BR-16).
+        var owner = ownerId is { } id ? await owners.LockAsync(id, cancellationToken) : null;
         var today = clinic.DateOf(clock.GetUtcNow());
         var errors = new Dictionary<string, string[]>();
-        if (ownerId is not { } owner || !await pets.OwnerExistsAsync(owner, cancellationToken))
+        if (owner is null)
         {
             errors["ownerId"] = ["Choose an existing owner."];
         }
@@ -21,15 +36,20 @@ public sealed class CreatePetHandler(IPetStore pets, ClinicTimeZone clinic, Time
             throw new ValidationException(errors);
         }
 
+        // No error means that the owner exists.
+        if (owner!.DeletedAt is not null)
+        {
+            throw new ConflictException("The owner is deleted and cannot get a pet.");
+        }
+
         if (checkedPet.ChipNumber is { } chipNumber
             && await pets.IsChipNumberInUseAsync(chipNumber, exceptPetId: null, cancellationToken))
         {
             throw new ConflictException("This chip number belongs to another pet.");
         }
 
-        // No error means that the owner ID is present.
         var pet = new Pet(
-            ownerId!.Value,
+            owner.Id,
             checkedPet.Name,
             checkedPet.Species,
             checkedPet.Breed,
@@ -40,7 +60,6 @@ public sealed class CreatePetHandler(IPetStore pets, ClinicTimeZone clinic, Time
             checkedPet.ChipNumber);
         await pets.AddAsync(pet, cancellationToken);
 
-        return await pets.FindDetailsAsync(pet.Id, cancellationToken)
-            ?? throw new NotFoundException("The pet does not exist.");
+        return pet.Id;
     }
 }

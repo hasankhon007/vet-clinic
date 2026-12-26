@@ -35,7 +35,7 @@ public class PetApiTests(ApiFixture api)
         Assert.Equal(
             new PetResponse(
                 created.Id, owner.Id, owner.FullName, "Rex", "Dog", "Beagle", "Male",
-                new DateOnly(2020, 5, 17), "Brown", chip),
+                new DateOnly(2020, 5, 17), "Brown", chip, false),
             created);
         Assert.Equal($"/api/pets/{created.Id}", response.Headers.Location?.OriginalString);
         Assert.Equal(created, await GetAsync(admin, created.Id));
@@ -175,7 +175,7 @@ public class PetApiTests(ApiFixture api)
         var owner = await CreateOwnerAsync(admin);
         var chip = NewChipNumber();
         var deleted = await CreateAsync(admin, ValidRequest(owner.Id) with { ChipNumber = chip });
-        await MarkDeletedAsync(deleted.Id);
+        (await admin.DeleteAsync($"/api/pets/{deleted.Id}", Cancellation)).EnsureSuccessStatusCode();
 
         var response = await admin.PostAsJsonAsync(
             "/api/pets", ValidRequest(owner.Id) with { ChipNumber = chip }, Cancellation);
@@ -430,14 +430,5 @@ public class PetApiTests(ApiFixture api)
         await using var scope = api.Factory.Services.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         return await dbContext.Pets.CountAsync(pet => pet.ChipNumber == chipNumber, Cancellation);
-    }
-
-    // Deletion itself comes with increment 13.
-    private async Task MarkDeletedAsync(Guid petId)
-    {
-        await using var scope = api.Factory.Services.CreateAsyncScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        await dbContext.Pets.Where(pet => pet.Id == petId)
-            .ExecuteUpdateAsync(set => set.SetProperty(pet => pet.DeletedAt, DateTimeOffset.UnixEpoch), Cancellation);
     }
 }

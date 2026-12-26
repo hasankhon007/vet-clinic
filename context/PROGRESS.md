@@ -344,3 +344,33 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - Every query about an appointment under `appointmentsKey` is refreshed after a status change. Invalidate the same key after a change of medical fields, line items, prescriptions or payments, so that the audit log is refreshed too.
   - New audit actions (15, 17) need their name in `AuditEntry['action']` and `actionNames` in `AuditLog.tsx`. A value that is not a status is shown as the API sends it.
   - Tests that open the appointment page as an administrator need a route for `GET /api/appointments/{id}/audit`; `signedInAs` in `appointments.test.tsx` has an empty one.
+
+## Increment 13: Soft delete of owners and pets
+
+- **Date:** 2026-12-26
+- **Result:** completed
+- **Built:**
+  - Endpoints for administrators: `DELETE /api/owners/{id}` and `DELETE /api/pets/{id}` (204). Deleting an owner deletes their active pets with the same time. Owner and pet responses have `isDeleted`.
+  - Domain: `Owner.Delete`, `Pet.Delete` (a deleted record refuses every change), `AppointmentStateMachine.TerminalStatuses`.
+  - Application: `DeleteOwnerHandler`, `DeletePetHandler`, `IAppointmentStore.AnyOpenAsync`. `IOwnerStore.LockAsync` and `IPetStore.LockAsync` replace `FindAsync`; every command that changes an owner or pet, adds a pet or login, or books now locks the row and runs in a transaction.
+  - Search and lists leave deleted records out; get by ID and appointments do not. `UserAccount.MayBeUsed` refuses the account of a deleted owner.
+  - UI: delete actions with confirmation on the owner and pet pages, which then mark the record as deleted and offer no changes. `shared/ui/DeleteAction` and `DeletedNotice`; `ConfirmDialog` moved from `features/appointments` to `shared/ui`. README updated. No schema change and no migration.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 227 passed, Integration 478 passed, 0 failed, 0 skipped, twice in a row (before: 224 and 452). `npm --prefix frontend test`: 126 passed, 0 failed, 0 skipped (before: 120). `dotnet build --no-incremental`: 0 warnings, 0 errors. Frontend lint and build succeeded. No new packages.
+- **Criteria:** the backend tests are in `SoftDeleteApiTests`.
+  - Deletion: `Open_appointment_keeps_the_pet_and_its_owner_from_being_deleted` (six statuses), `Deleted_pet_leaves_lists_and_search_and_its_past_appointments_stay_readable` and `Deleted_owner_leaves_lists_and_search_together_with_all_their_pets` (only `Closed` and `Cancelled` appointments; read as administrator and veterinarian), `AppointmentApiTests.Deleted_pet_returns_409_and_books_nothing`, `Deleted_owner_loses_the_issued_token_and_cannot_sign_in`, `Only_an_administrator_may_delete_owners_and_pets`.
+  - Direct calls: `Updating_or_deleting_a_deleted_pet_returns_409_and_changes_nothing`, `Changing_or_adding_to_a_deleted_owner_returns_409_and_creates_nothing`; both also get the deleted record by ID (200).
+  - Frontend: groups `owner deletion` in `owners.test.tsx` and `pet deletion` in `pets.test.tsx`.
+  - Locks: `Deletion_waits_for_a_booking_in_progress`, `Writes_to_a_pet_wait_for_its_deletion_in_progress`, `Writes_to_an_owner_wait_for_their_deletion_in_progress`, `Deleting_an_owner_waits_for_a_new_pet_in_progress_and_deletes_it_too`. They failed with the matching lock temporarily removed, and the token test failed with the account check removed.
+- **Manual checks:** at `http://localhost:5173`, as `admin@vetclinic.local`, create an owner with a login and two pets and book one pet. Try to delete that pet and the owner and read the message. Cancel the appointment, delete the pet (choose Back once first), and check that it is gone from Pets and from the pet search of the booking form, and that its appointment still opens and links to it. Delete the owner and check that their login no longer signs in. As `vet@vetclinic.local`, check that there is no delete button. Not tried in a browser.
+- **Decisions and deviations:**
+  - After a deletion the page stays open and marks the record as deleted, instead of going to the list.
+  - The appointment response was not extended: it names the pet, and the page of the pet, also a deleted one, names the owner.
+  - The login email of a deleted owner stays in use, so a new account cannot take it. No requirement says otherwise. The phone and chip numbers become free (BR-13, BR-14).
+  - On `OwnerDetailPage` the pet list and the login form had the same React key, which left the pet list on the page after a deletion. They have different keys now.
+  - Tests that set `DeletedAt` in the database now delete through the API. No assertion was removed.
+- **For later increments:**
+  - Use `AppointmentStateMachine.TerminalStatuses` for "not `Closed` or `Cancelled`", also in queries. Increment 20 needs the same check for a veterinarian.
+  - Lock order: owner, then their pets by ID, then employees. Booking locks the pet before the veterinarian.
+  - Increment 18: `GET /api/pets/{id}` finds deleted pets and the pet page already marks them. Increment 19 must hide them from pet owners (A14).
+  - `shared/ui/ConfirmDialog` can also ask before an employee is deactivated (20).
+  - The lock tests of increments 9 and 11 poll `pg_stat_activity` inside a transaction, where it is cached. They can hang for 30 seconds and fail when the request opens a new connection, for example when run alone. `SoftDeleteApiTests` reads `pg_locks` instead. The older tests were not changed.
