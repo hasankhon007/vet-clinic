@@ -373,4 +373,4 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - Lock order: owner, then their pets by ID, then employees. Booking locks the pet before the veterinarian.
   - Increment 18: `GET /api/pets/{id}` finds deleted pets and the pet page already marks them. Increment 19 must hide them from pet owners (A14).
   - `shared/ui/ConfirmDialog` can also ask before an employee is deactivated (20).
-  - The lock tests of increments 9 and 11 poll `pg_stat_activity` inside a transaction, where it is cached. They can hang for 30 seconds and fail when the request opens a new connection, for example when run alone. `SoftDeleteApiTests` reads `pg_locks` instead. The older tests were not changed.
+  - Lock tests read `pg_locks`, not `pg_stat_activity`, which is cached inside a transaction and does not show connections opened later. The lock tests of increments 9 and 11 were changed to do so too and now pass when run alone (b1a980e).
