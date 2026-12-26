@@ -32,8 +32,15 @@ export interface Appointment {
   durationMinutes: number
   endTime: string
   complaint: string
+  /** Of the pet, in kilograms. */
+  weight: number | null
+  anamnesis: string | null
+  examinationNotes: string | null
+  diagnosis: string | null
   status: AppointmentStatus
   canBeRescheduled: boolean
+  /** Whether the signed-in user may change the medical fields now. */
+  canEditMedicalRecord: boolean
   /** What the signed-in user may ask for next. The server can still refuse it, for example without a diagnosis. */
   availableTransitions: AvailableTransition[]
 }
@@ -50,8 +57,11 @@ export interface AuditEntry {
   reason: string | null
 }
 
+/** The list leaves out the long medical texts. */
+export type AppointmentListItem = Omit<Appointment, 'anamnesis' | 'examinationNotes' | 'diagnosis'>
+
 export interface AppointmentList {
-  items: Appointment[]
+  items: AppointmentListItem[]
   page: number
   pageSize: number
   totalCount: number
@@ -69,6 +79,14 @@ export interface AppointmentFields {
   startTime: string
   durationMinutes: number | null
   complaint: string
+}
+
+/** Replaces all four medical fields. Null means that nothing is recorded. The server validates them. */
+export interface MedicalRecordFields {
+  weight: number | null
+  anamnesis: string | null
+  examinationNotes: string | null
+  diagnosis: string | null
 }
 
 export const appointmentsKey = ['appointments']
@@ -123,4 +141,8 @@ export function rescheduleAppointment(id: string, fields: AppointmentFields): Pr
 
 export function changeStatus(id: string, to: AppointmentStatus, reason: string | null): Promise<Appointment> {
   return apiRequest(`/api/appointments/${encodeURIComponent(id)}/transitions`, { method: 'POST', body: { to, reason } })
+}
+
+export function saveMedicalRecord(id: string, fields: MedicalRecordFields): Promise<Appointment> {
+  return apiRequest(`/api/appointments/${encodeURIComponent(id)}/medical-record`, { method: 'PUT', body: fields })
 }

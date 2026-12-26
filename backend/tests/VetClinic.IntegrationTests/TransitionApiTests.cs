@@ -108,9 +108,11 @@ public class TransitionApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClass
         var id = await api.CreateAppointmentAsync(InProgress, staff.VeterinarianId, Slot);
 
         var withoutDiagnosis = await MoveAsync(staff.AssignedVeterinarian, id, Ready);
-        await SetDiagnosisAsync(id, "Otitis");
+        var saved = await staff.AssignedVeterinarian.PutAsJsonAsync(
+            $"/api/appointments/{id}/medical-record", new MedicalRecordRequest(null, null, null, "Otitis"), Cancellation);
         var withDiagnosis = await MoveAsync(staff.AssignedVeterinarian, id, Ready);
 
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         Assert.Equal(
             "The appointment cannot move to Ready yet. The diagnosis is not filled in. There are no line items.",
             await ProblemDetailAsync(withoutDiagnosis, HttpStatusCode.Conflict));
@@ -278,7 +280,7 @@ public class TransitionApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClass
             var single = await GetAsync(client, id);
             var list = (await client.GetFromJsonAsync<AppointmentListResponse>(
                 $"/api/appointments?veterinarianId={staff.VeterinarianId}", Cancellation))!;
-            AppointmentAssert.Same(single, Assert.Single(list.Items));
+            AppointmentAssert.SameInList(single, Assert.Single(list.Items));
             return single.AvailableTransitions.OrderBy(transition => Enum.Parse<AppointmentStatus>(transition.To));
         }
     }
@@ -399,15 +401,6 @@ public class TransitionApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClass
             .SqlQuery<int>(
                 $"""SELECT count(*)::int AS "Value" FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid))""")
             .SingleAsync(Cancellation) > 0;
-
-    // Editing the medical record itself comes with increment 14.
-    private async Task SetDiagnosisAsync(Guid id, string diagnosis)
-    {
-        await using var scope = api.Factory.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Appointments
-            .Where(appointment => appointment.Id == id)
-            .ExecuteUpdateAsync(set => set.SetProperty(appointment => appointment.Diagnosis, diagnosis), Cancellation);
-    }
 
     private async Task<Staff> StaffAsync()
     {

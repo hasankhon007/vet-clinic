@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ApiError } from '../../shared/api/ApiError'
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
 import { TextAreaField } from '../../shared/ui/TextAreaField'
@@ -11,10 +11,12 @@ interface ReasonDialogProps {
   isPending: boolean
   onSubmit: (reason: string) => void
   onClose: () => void
+  /** What the user should know before confirming, shown above the reason. */
+  children?: ReactNode
 }
 
 /** Asks for the reason of a change, which also confirms it. */
-export function ReasonDialog({ title, error, isPending, onSubmit, onClose }: ReasonDialogProps) {
+export function ReasonDialog({ title, error, isPending, onSubmit, onClose, children }: ReasonDialogProps) {
   const [reason, setReason] = useState('')
   const [missing, setMissing] = useState(false)
 
@@ -40,6 +42,7 @@ export function ReasonDialog({ title, error, isPending, onSubmit, onClose }: Rea
       onSubmit={submit}
       onClose={onClose}
     >
+      {children}
       <TextAreaField
         label="Reason"
         required

@@ -51,6 +51,7 @@ builder.Services.AddScoped<GetAppointmentHandler>();
 builder.Services.AddScoped<BookAppointmentHandler>();
 builder.Services.AddScoped<RescheduleAppointmentHandler>();
 builder.Services.AddScoped<TransitionAppointmentHandler>();
+builder.Services.AddScoped<UpdateMedicalRecordHandler>();
 builder.Services.AddScoped<GetAuditLogHandler>();
 
 var app = builder.Build();

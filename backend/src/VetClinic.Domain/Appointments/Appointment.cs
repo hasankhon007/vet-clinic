@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using VetClinic.Domain.Users;
 
 namespace VetClinic.Domain.Appointments;
 
@@ -9,6 +10,9 @@ public sealed class Appointment
     public const int DefaultDurationMinutes = 30;
 
     public const int MaxComplaintLength = 2000;
+
+    /// <summary>For each of anamnesis, examination notes and diagnosis.</summary>
+    public const int MaxMedicalTextLength = 10_000;
 
     /// <param name="administratorId">Employee ID of the administrator who books.</param>
     /// <param name="now">The current time. The appointment cannot start before it.</param>
@@ -114,6 +118,48 @@ public sealed class Appointment
     }
 
     /// <summary>
+    /// BR-6: only the assigned veterinarian may change the medical record, and only while the appointment is in
+    /// progress. The medical record is the medical fields, the line items and the prescriptions.
+    /// </summary>
+    public MedicalRecordAccess CheckMedicalRecordAccess(TransitionActor actor) =>
+        CheckMedicalRecordAccess(Status, VeterinarianId, actor);
+
+    /// <summary>BR-6, for readers that do not have the whole appointment.</summary>
+    public static MedicalRecordAccess CheckMedicalRecordAccess(
+        AppointmentStatus status, Guid assignedVeterinarianId, TransitionActor actor)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+
+        if (actor.Role != Role.Veterinarian || actor.EmployeeId != assignedVeterinarianId)
+        {
+            return MedicalRecordAccess.NotAssigned;
+        }
+
+        return status == AppointmentStatus.InProgress ? MedicalRecordAccess.Allowed : MedicalRecordAccess.NotInProgress;
+    }
+
+    /// <summary>Replaces the four medical fields. An empty weight or a blank text means that nothing is recorded.</summary>
+    /// <param name="weight">In kilograms.</param>
+    public void UpdateMedicalRecord(
+        TransitionActor actor, decimal? weight, string? anamnesis, string? examinationNotes, string? diagnosis)
+    {
+        if (CheckMedicalRecordAccess(actor) != MedicalRecordAccess.Allowed)
+        {
+            throw new InvalidOperationException("This user may not change the medical record now.");
+        }
+
+        if (weight is { } kilograms && !PetWeight.IsValid(kilograms))
+        {
+            throw new ArgumentOutOfRangeException(nameof(weight));
+        }
+
+        Weight = weight;
+        Anamnesis = TextOrNull(anamnesis);
+        ExaminationNotes = TextOrNull(examinationNotes);
+        Diagnosis = TextOrNull(diagnosis);
+    }
+
+    /// <summary>
     /// The only way to another status. The state machine decides (BR-1), and a refused request changes nothing.
     /// </summary>
     public TransitionResult ChangeStatus(
@@ -127,6 +173,8 @@ public sealed class Appointment
 
         return result;
     }
+
+    private static string? TextOrNull(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     [MemberNotNull(nameof(Complaint))]
     private void SetSchedule(Guid veterinarianId, DateTimeOffset startTime, int durationMinutes, string complaint)

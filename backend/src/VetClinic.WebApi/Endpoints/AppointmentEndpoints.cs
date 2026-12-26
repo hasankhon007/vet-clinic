@@ -27,7 +27,7 @@ public static class AppointmentEndpoints
             var query = new AppointmentQuery(status, from, to, veterinarianId, petId, page, pageSize);
             var list = await handler.HandleAsync(query, cancellationToken);
             return TypedResults.Ok(new AppointmentListResponse(
-                list.Items.Select(item => ToResponse(item, currentUser)).ToList(), list.Page, list.PageSize, list.TotalCount));
+                list.Items.Select(item => ToListItem(item, currentUser)).ToList(), list.Page, list.PageSize, list.TotalCount));
         });
 
         reads.MapGet("/{id:guid}", async (
@@ -46,6 +46,19 @@ public static class AppointmentEndpoints
             return TypedResults.Ok(ToResponse(appointment, currentUser));
         }).RequireAuthorization(Policies.Staff);
 
+        // BR-6: the domain decides whether this is the assigned veterinarian.
+        endpoints.MapPut("/api/appointments/{id:guid}/medical-record", async (
+            Guid id,
+            MedicalRecordRequest request,
+            UpdateMedicalRecordHandler handler,
+            ICurrentUser currentUser,
+            CancellationToken cancellationToken) =>
+        {
+            var fields = new MedicalRecordFields(
+                request.Weight, request.Anamnesis, request.ExaminationNotes, request.Diagnosis);
+            return TypedResults.Ok(ToResponse(await handler.HandleAsync(id, fields, cancellationToken), currentUser));
+        }).RequireAuthorization(Policies.Veterinarian);
+
         // A5
         endpoints.MapGet("/api/appointments/{id:guid}/audit", async (
             Guid id, GetAuditLogHandler handler, CancellationToken cancellationToken) =>
@@ -63,7 +76,7 @@ public static class AppointmentEndpoints
             var fields = new AppointmentFields(
                 request.VeterinarianId, request.StartTime, request.DurationMinutes, request.Complaint);
             var appointment = await handler.HandleAsync(request.PetId, fields, cancellationToken);
-            return TypedResults.Created($"/api/appointments/{appointment.Id}", ToResponse(appointment, currentUser));
+            return TypedResults.Created($"/api/appointments/{appointment.Summary.Id}", ToResponse(appointment, currentUser));
         });
 
         writes.MapPut("/{id:guid}", async (
@@ -81,7 +94,32 @@ public static class AppointmentEndpoints
         return endpoints;
     }
 
-    private static AppointmentResponse ToResponse(AppointmentDetails appointment, ICurrentUser currentUser) => new(
+    private static AppointmentResponse ToResponse(AppointmentDetails appointment, ICurrentUser currentUser)
+    {
+        var summary = appointment.Summary;
+        return new(
+            summary.Id,
+            summary.PetId,
+            summary.PetName,
+            summary.VeterinarianId,
+            summary.VeterinarianName,
+            summary.AdministratorId,
+            summary.AdministratorName,
+            summary.StartTime,
+            summary.DurationMinutes,
+            summary.EndTime,
+            summary.Complaint,
+            summary.Weight,
+            appointment.Anamnesis,
+            appointment.ExaminationNotes,
+            appointment.Diagnosis,
+            summary.Status.ToString(),
+            summary.CanBeRescheduled,
+            summary.MedicalRecordCanBeEditedBy(currentUser),
+            AvailableTransitions(summary, currentUser));
+    }
+
+    private static AppointmentListItemResponse ToListItem(AppointmentSummary appointment, ICurrentUser currentUser) => new(
         appointment.Id,
         appointment.PetId,
         appointment.PetName,
@@ -93,11 +131,17 @@ public static class AppointmentEndpoints
         appointment.DurationMinutes,
         appointment.EndTime,
         appointment.Complaint,
+        appointment.Weight,
         appointment.Status.ToString(),
         appointment.CanBeRescheduled,
+        appointment.MedicalRecordCanBeEditedBy(currentUser),
+        AvailableTransitions(appointment, currentUser));
+
+    private static List<AvailableTransitionResponse> AvailableTransitions(
+        AppointmentSummary appointment, ICurrentUser currentUser) =>
         appointment.AvailableTransitionsFor(currentUser)
             .Select(transition => new AvailableTransitionResponse(transition.To.ToString(), transition.RequiresReason))
-            .ToList());
+            .ToList();
 
     private static AuditEntryResponse ToResponse(AuditEntryDetails entry) => new(
         entry.Id,

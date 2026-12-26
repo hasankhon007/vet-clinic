@@ -39,8 +39,13 @@ const visit: Appointment = {
   durationMinutes: 45,
   endTime: '2030-01-08T05:45:00+00:00',
   complaint: 'Limping',
+  weight: null,
+  anamnesis: null,
+  examinationNotes: null,
+  diagnosis: null,
   status: 'Scheduled',
   canBeRescheduled: true,
+  canEditMedicalRecord: false,
   availableTransitions: [],
 }
 
@@ -654,6 +659,263 @@ describe('status actions', () => {
     await user.click(screen.getByRole('link', { name: 'Appointments' }))
 
     expect(await screen.findByRole('row', { name: /Rex.*Checked in/ })).toBeDefined()
+  })
+})
+
+describe('medical record', () => {
+  const savePath = 'PUT /api/appointments/appointment-1/medical-record'
+  const recorded: Appointment = {
+    ...inStatus('InProgress'),
+    weight: 4.25,
+    anamnesis: 'Limps since Monday',
+    examinationNotes: 'Swollen paw',
+    diagnosis: 'Sprain',
+    canEditMedicalRecord: true,
+  }
+
+  function section() {
+    return within(screen.getByRole('region', { name: 'Medical record' }))
+  }
+
+  function shownFields() {
+    return section()
+      .getAllByRole('definition')
+      .map((definition) => definition.textContent)
+  }
+
+  // BR-6
+  it('is a form that saves all four fields when the server allows editing', async () => {
+    let stored: Appointment = { ...inStatus('InProgress'), canEditMedicalRecord: true }
+    const api = signedInAs('Veterinarian', {
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [savePath]: ({ body }) => json((stored = { ...stored, ...(body as Partial<Appointment>) })),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.type(await screen.findByLabelText('Weight in kg'), '4.25')
+    await user.type(screen.getByLabelText('Anamnesis'), 'Limps since Monday')
+    await user.type(screen.getByLabelText('Examination notes'), 'Swollen paw')
+    await user.type(screen.getByLabelText('Diagnosis'), 'Sprain ')
+    expect(section().getByRole('status').textContent).toBe('There are unsaved changes.')
+    await user.click(screen.getByRole('button', { name: 'Save medical record' }))
+
+    await waitFor(() => expect(section().getByRole('status').textContent).toBe('Saved.'))
+    expect(api.requests.find((r) => r.method === 'PUT')?.body).toEqual({
+      weight: 4.25,
+      anamnesis: 'Limps since Monday',
+      examinationNotes: 'Swollen paw',
+      diagnosis: 'Sprain',
+    })
+  })
+
+  it('is filled with the stored values and sends an emptied field as empty', async () => {
+    const api = signedInAs('Veterinarian', {
+      'GET /api/appointments/appointment-1': () => json(recorded),
+      [savePath]: () => json({ ...recorded, weight: null }),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    const weight = await screen.findByLabelText<HTMLInputElement>('Weight in kg')
+    expect(weight.value).toBe('4.25')
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Anamnesis').value).toBe('Limps since Monday')
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Examination notes').value).toBe('Swollen paw')
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Diagnosis').value).toBe('Sprain')
+    expect(section().getByRole('status').textContent).toBe('')
+    await user.clear(weight)
+    await user.click(screen.getByRole('button', { name: 'Save medical record' }))
+
+    await waitFor(() => expect(api.requests.some((r) => r.method === 'PUT')).toBe(true))
+    expect(api.requests.find((r) => r.method === 'PUT')?.body).toEqual({
+      weight: null,
+      anamnesis: 'Limps since Monday',
+      examinationNotes: 'Swollen paw',
+      diagnosis: 'Sprain',
+    })
+  })
+
+  it.each(['Administrator', 'Veterinarian'])('is read-only for this %s when the server does not allow editing', async (role) => {
+    signedInAs(role, {
+      'GET /api/appointments/appointment-1': () => json({ ...recorded, canEditMedicalRecord: false }),
+    })
+    renderApp('/appointments/appointment-1')
+
+    expect(await screen.findByRole('heading', { name: 'Medical record' })).toBeDefined()
+    expect(shownFields()).toEqual(['4.25 kg', 'Limps since Monday', 'Swollen paw', 'Sprain'])
+    expect(section().queryByRole('textbox')).toBeNull()
+    expect(section().queryByRole('button')).toBeNull()
+  })
+
+  it('says which fields are not recorded when it is read-only', async () => {
+    signedInAs('Veterinarian', { 'GET /api/appointments/appointment-1': () => json(visit) })
+    renderApp('/appointments/appointment-1')
+
+    expect(await screen.findByRole('heading', { name: 'Medical record' })).toBeDefined()
+    expect(shownFields()).toEqual(['Not recorded', 'Not recorded', 'Not recorded', 'Not recorded'])
+  })
+
+  it('becomes read-only when the appointment leaves In progress', async () => {
+    let stored: Appointment = { ...recorded, availableTransitions: [{ to: 'Ready', requiresReason: false }] }
+    signedInAs('Veterinarian', {
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [transitionsPath]: () =>
+        json((stored = { ...stored, status: 'Ready', canEditMedicalRecord: false, availableTransitions: [] })),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Move to Ready' }))
+
+    await waitFor(() => expect(shownFields()[3]).toBe('Sprain'))
+    expect(section().queryByRole('textbox')).toBeNull()
+  })
+
+  const lossWarning = 'Unsaved changes in the medical record will be lost.'
+
+  it('asks before a status change that would lose unsaved changes, and "Back" keeps them', async () => {
+    let stored: Appointment = { ...recorded, availableTransitions: [{ to: 'Ready', requiresReason: false }] }
+    const api = signedInAs('Veterinarian', {
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [transitionsPath]: () =>
+        json((stored = { ...stored, status: 'Ready', canEditMedicalRecord: false, availableTransitions: [] })),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+    const diagnosis = await screen.findByLabelText<HTMLTextAreaElement>('Diagnosis')
+    await user.type(diagnosis, ' of the left paw')
+
+    await user.click(screen.getByRole('button', { name: 'Move to Ready' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Move to Ready' }))
+    expect(dialog.getByText(lossWarning)).toBeDefined()
+    expect(dialog.queryByText('This cannot be undone.')).toBeNull()
+    await user.click(dialog.getByRole('button', { name: 'Back' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(diagnosis.isConnected).toBe(true)
+    expect(diagnosis.value).toBe('Sprain of the left paw')
+    expect(shownStatus()).toBe('In progress')
+    expect(api.requests.some((r) => r.method !== 'GET')).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: 'Move to Ready' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move to Ready' }))
+
+    await waitFor(() => expect(shownStatus()).toBe('Ready'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(shownFields()[3]).toBe('Sprain')
+    expect(api.requests.filter((r) => r.method !== 'GET').map((r) => r.body)).toEqual([{ to: 'Ready', reason: null }])
+  })
+
+  it('warns about unsaved changes in the dialog that asks for the reason', async () => {
+    let stored: Appointment = { ...recorded, availableTransitions: [{ to: 'OnHold', requiresReason: true }] }
+    const api = signedInAs('Veterinarian', {
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [transitionsPath]: () =>
+        json((stored = { ...stored, status: 'OnHold', canEditMedicalRecord: false, availableTransitions: [] })),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Move to On hold' }))
+    expect(screen.queryByText(lossWarning)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    const diagnosis = screen.getByLabelText<HTMLTextAreaElement>('Diagnosis')
+    await user.type(diagnosis, ' of the left paw')
+    await user.click(screen.getByRole('button', { name: 'Move to On hold' }))
+    expect(screen.getByText(lossWarning)).toBeDefined()
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+
+    expect(diagnosis.value).toBe('Sprain of the left paw')
+    expect(api.requests.some((r) => r.method !== 'GET')).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: 'Move to On hold' }))
+    await user.type(screen.getByLabelText('Reason'), 'Blood test')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move to On hold' }))
+
+    await waitFor(() => expect(shownStatus()).toBe('On hold'))
+    expect(api.requests.filter((r) => r.method !== 'GET').map((r) => r.body)).toEqual([
+      { to: 'OnHold', reason: 'Blood test' },
+    ])
+  })
+
+  it('is read-only after a confirmed status change, also when the last save was refused', async () => {
+    let stored: Appointment = { ...recorded, availableTransitions: [{ to: 'Ready', requiresReason: false }] }
+    signedInAs('Veterinarian', {
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [savePath]: () => problem(400, { errors: { weight: ['Weight can have at most 3 decimal places.'] } }),
+      [transitionsPath]: () =>
+        json((stored = { ...stored, status: 'Ready', canEditMedicalRecord: false, availableTransitions: [] })),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+    await user.type(await screen.findByLabelText('Weight in kg'), '99')
+    await user.click(screen.getByRole('button', { name: 'Save medical record' }))
+    await screen.findByText('Weight can have at most 3 decimal places.')
+
+    await user.click(screen.getByRole('button', { name: 'Move to Ready' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move to Ready' }))
+
+    await waitFor(() => expect(section().queryByRole('textbox')).toBeNull())
+    expect(shownFields()[0]).toBe('4.25 kg')
+  })
+
+  it('keeps text left from a refused save, without a warning, when the appointment returns to In progress', async () => {
+    let stored = recorded
+    signedInAs('Veterinarian', {
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [savePath]: () => {
+        stored = {
+          ...recorded,
+          status: 'OnHold',
+          canEditMedicalRecord: false,
+          availableTransitions: [{ to: 'InProgress', requiresReason: false }],
+        }
+        return problem(409, { detail: 'Refused.' })
+      },
+      [transitionsPath]: () => json((stored = recorded)),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+    await user.type(await screen.findByLabelText('Diagnosis'), ' of the left paw')
+    await user.click(screen.getByRole('button', { name: 'Save medical record' }))
+
+    await user.click(await screen.findByRole('button', { name: 'Move to In progress' }))
+
+    await waitFor(() => expect(shownStatus()).toBe('In progress'))
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Diagnosis').value).toBe('Sprain of the left paw')
+  })
+
+  it('shows the message of the server next to the weight, also for text that is not a number', async () => {
+    const message = 'Enter a weight in kilograms above zero, such as 4.25.'
+    const api = signedInAs('Veterinarian', {
+      'GET /api/appointments/appointment-1': () => json(recorded),
+      [savePath]: () => problem(400, { errors: { weight: [message] } }),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    const weight = await screen.findByLabelText<HTMLInputElement>('Weight in kg')
+    await user.clear(weight)
+    await user.type(weight, '4,5')
+    await user.click(screen.getByRole('button', { name: 'Save medical record' }))
+
+    expect(await screen.findByText(message)).toBeDefined()
+    expect(weight.getAttribute('aria-invalid')).toBe('true')
+    expect(weight.value).toBe('4,5')
+    // Not null, which would remove the stored weight.
+    expect(api.requests.find((r) => r.method === 'PUT')?.body).toMatchObject({ weight: 0 })
+  })
+
+  it('keeps the entered text after a 409 caused by a change of somebody else', async () => {
+    const refused = 'The medical record can be changed only while the appointment is in progress.'
+    let stored = recorded
+    signedInAs('Veterinarian', {
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [savePath]: () => {
+        stored = { ...recorded, status: 'CheckedIn', canEditMedicalRecord: false }
+        return problem(409, { detail: refused })
+      },
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.type(await screen.findByLabelText('Diagnosis'), ' of the left paw')
+    await user.click(screen.getByRole('button', { name: 'Save medical record' }))
+
+    await waitFor(() => expect(shownStatus()).toBe('Checked in'))
+    expect(screen.getByRole('alert').textContent).toBe(refused)
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Diagnosis').value).toBe('Sprain of the left paw')
   })
 })
 

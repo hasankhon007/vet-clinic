@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { formatDateTime } from '../../shared/clinicTime'
 import { useClinicTimeZone, useCurrentUser } from '../auth/api'
 import { AuditLog } from './AuditLog'
 import { LoadedAppointment } from './LoadedAppointment'
+import { MedicalRecord } from './MedicalRecord'
 import { StatusActions } from './StatusActions'
 import { statusNames } from './statusNames'
 
@@ -10,6 +12,9 @@ export function AppointmentPage() {
   const { data: user } = useCurrentUser()
   const timeZone = useClinicTimeZone()
   const isAdministrator = user?.role === 'Administrator'
+  const [hasUnsavedRecord, setHasUnsavedRecord] = useState(false)
+  // A new number starts the medical record afresh, without the entered text.
+  const [recordVersion, setRecordVersion] = useState(0)
 
   return (
     <LoadedAppointment>
@@ -46,7 +51,17 @@ export function AppointmentPage() {
             <dd>{appointment.administratorName}</dd>
           </dl>
           <p className="mt-2 text-sm text-slate-600">Times are in {timeZone} time.</p>
-          <StatusActions key={appointment.id} appointment={appointment} />
+          <MedicalRecord
+            key={`medical-record-${appointment.id}-${recordVersion}`}
+            appointment={appointment}
+            onUnsavedChange={setHasUnsavedRecord}
+          />
+          <StatusActions
+            key={appointment.id}
+            appointment={appointment}
+            hasUnsavedRecord={hasUnsavedRecord}
+            onRecordClosed={() => setRecordVersion((version) => version + 1)}
+          />
           {isAdministrator && <AuditLog appointmentId={appointment.id} />}
         </>
       )}

@@ -47,7 +47,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
             new AppointmentResponse(
                 created.Id, pet.Id, pet.Name, veterinarian, "Test Employee",
                 me.EmployeeId!.Value, "Seeded Administrator",
-                Slot, 45, Slot.AddMinutes(45), "Limping", "Scheduled", true,
+                Slot, 45, Slot.AddMinutes(45), "Limping", null, null, null, null, "Scheduled", true, false,
                 [new("CheckedIn", false), new("Cancelled", true)]),
             created);
         Assert.Equal(TimeSpan.Zero, created.StartTime.Offset);

@@ -45,8 +45,8 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
         var totalCount = await appointments.CountAsync(cancellationToken);
         // Long, because a high page number would overflow. A page after the last one is empty.
         var skipped = (page - 1L) * pageSize;
-        IReadOnlyList<AppointmentDetails> items = skipped < totalCount
-            ? await Details(appointments).Skip((int)skipped).Take(pageSize).ToListAsync(cancellationToken)
+        IReadOnlyList<AppointmentSummary> items = skipped < totalCount
+            ? await Summaries(appointments).Skip((int)skipped).Take(pageSize).ToListAsync(cancellationToken)
             : [];
 
         return new AppointmentPage(items, page, pageSize, totalCount);
@@ -94,24 +94,67 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
         }
     }
 
-    // Ordered here, because a join does not keep an order set before it. The ID makes pages stable.
+    // Two projections, so that the list does not read the medical texts from the database.
+    private IQueryable<AppointmentSummary> Summaries(IQueryable<Appointment> appointments) =>
+        Rows(appointments).Select(row => new AppointmentSummary(
+            row.Appointment.Id,
+            row.Appointment.PetId,
+            row.PetName,
+            row.Appointment.VeterinarianId,
+            row.VeterinarianName,
+            row.Appointment.AdministratorId,
+            row.AdministratorName,
+            row.Appointment.StartTime,
+            row.Appointment.DurationMinutes,
+            row.Appointment.EndTime,
+            row.Appointment.Complaint,
+            row.Appointment.Weight,
+            row.Appointment.Status));
+
     private IQueryable<AppointmentDetails> Details(IQueryable<Appointment> appointments) =>
+        Rows(appointments).Select(row => new AppointmentDetails(
+            new AppointmentSummary(
+                row.Appointment.Id,
+                row.Appointment.PetId,
+                row.PetName,
+                row.Appointment.VeterinarianId,
+                row.VeterinarianName,
+                row.Appointment.AdministratorId,
+                row.AdministratorName,
+                row.Appointment.StartTime,
+                row.Appointment.DurationMinutes,
+                row.Appointment.EndTime,
+                row.Appointment.Complaint,
+                row.Appointment.Weight,
+                row.Appointment.Status),
+            row.Appointment.Anamnesis,
+            row.Appointment.ExaminationNotes,
+            row.Appointment.Diagnosis));
+
+    // Ordered here, because a join does not keep an order set before it. The ID makes pages stable.
+    private IQueryable<AppointmentRow> Rows(IQueryable<Appointment> appointments) =>
         from appointment in appointments.AsNoTracking()
         join pet in dbContext.Pets on appointment.PetId equals pet.Id
         join veterinarian in dbContext.Employees on appointment.VeterinarianId equals veterinarian.Id
         join administrator in dbContext.Employees on appointment.AdministratorId equals administrator.Id
         orderby appointment.StartTime, appointment.Id
-        select new AppointmentDetails(
-            appointment.Id,
-            pet.Id,
-            pet.Name,
-            veterinarian.Id,
-            veterinarian.FullName,
-            administrator.Id,
-            administrator.FullName,
-            appointment.StartTime,
-            appointment.DurationMinutes,
-            appointment.EndTime,
-            appointment.Complaint,
-            appointment.Status);
+        select new AppointmentRow
+        {
+            Appointment = appointment,
+            PetName = pet.Name,
+            VeterinarianName = veterinarian.FullName,
+            AdministratorName = administrator.FullName,
+        };
+
+    // Has properties instead of a constructor, so that EF Core can read single columns through it.
+    private sealed class AppointmentRow
+    {
+        public required Appointment Appointment { get; init; }
+
+        public required string PetName { get; init; }
+
+        public required string VeterinarianName { get; init; }
+
+        public required string AdministratorName { get; init; }
+    }
 }

@@ -374,3 +374,33 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - Increment 18: `GET /api/pets/{id}` finds deleted pets and the pet page already marks them. Increment 19 must hide them from pet owners (A14).
   - `shared/ui/ConfirmDialog` can also ask before an employee is deactivated (20).
   - Lock tests read `pg_locks`, not `pg_stat_activity`, which is cached inside a transaction and does not show connections opened later. The lock tests of increments 9 and 11 were changed to do so too and now pass when run alone (b1a980e).
+
+## Increment 14: Medical record fields
+
+- **Date:** 2026-12-27
+- **Result:** completed
+- **Built:**
+  - Endpoint: `PUT /api/appointments/{id}/medical-record` for the assigned veterinarian (`{ weight, anamnesis, examinationNotes, diagnosis }`, 200 with the appointment). It replaces all four fields; a missing or blank one becomes empty.
+  - Appointment responses have the four fields and `canEditMedicalRecord` for the user who reads them. The list has only the weight and `canEditMedicalRecord`.
+  - Domain: `Appointment.CheckMedicalRecordAccess` (BR-6, answers `MedicalRecordAccess`), `Appointment.UpdateMedicalRecord`, `PetWeight`. Application: `UpdateMedicalRecordHandler`. No schema change and no migration.
+  - UI: section `MedicalRecord` on the page `/appointments/:id`, with `MedicalRecordForm` when `canEditMedicalRecord` is true and text otherwise. README updated.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 237 passed, Integration 507 passed, 0 failed, 0 skipped (before: 227 and 478). `npm --prefix frontend test`: 138 passed, 0 failed, 0 skipped (before: 126). `dotnet build --no-incremental`: 0 warnings, 0 errors. Frontend lint and build succeeded. No new packages.
+- **Criteria:** the backend tests are in `MedicalRecordApiTests`, except the one for T3.
+  - Save: `Assigned_veterinarian_records_the_medical_fields_which_staff_can_read`.
+  - 409: `Saving_outside_InProgress_returns_409_and_changes_nothing` (seven statuses).
+  - 403: `Saving_by_anyone_but_the_assigned_veterinarian_is_refused_and_changes_nothing` (another veterinarian, administrator, pet owner; anonymous gets 401).
+  - T3: `TransitionApiTests.T3_returns_409_naming_what_is_missing_and_changes_nothing`, which now saves the diagnosis through the API.
+  - Frontend: group `medical record` in `appointments.test.tsx`.
+  - Locks: `Saving_waits_for_a_booking_of_the_same_veterinarian_in_progress` and `Saving_during_a_transition_out_of_InProgress_returns_409_and_changes_nothing` failed with the matching lock temporarily removed.
+- **Manual checks:** at `http://localhost:5173`, as `admin@vetclinic.local`, book an appointment with the seeded veterinarian and check it in. As `vet@vetclinic.local`, see that the medical record is read-only, move it to In progress, fill in the form and save. Try the weight `0` and `4,5` and read the message. Move it to Ready and see that only line items are missing. Change a field without saving, move it to On hold and read the warning; Back keeps the text. Put it on hold and check that the record is read-only. As the administrator, check that it can be read but not changed. Not tried in a browser.
+- **Decisions and deviations:**
+  - Who asks is checked before the status, so another veterinarian gets 403 in every status. Both are checked before the input.
+  - The weight has at most three decimal places and is at most 99999.999 kg, which is what the column of increment 9 holds. Each text has at most 10000 characters. `TASK.md` and the plan name no limits.
+  - Saving locks the veterinarian after the appointment, because PostgreSQL can check the overlap constraint again on any change of the row.
+  - Changing the status does not save the form. After a refused save the form stays with the entered text, also outside `InProgress`, until the user changes the status to one other than `InProgress`.
+  - Changed after review, at the user's request: a status change that would lose unsaved changes in the medical record asks for confirmation first, in `ConfirmDialog`, or in `ReasonDialog` when a reason is needed too. Tests: `asks before a status change that would lose unsaved changes, and "Back" keeps them` and the three after it.
+  - Changed after review, at the user's request: `GET /api/appointments` no longer returns or reads anamnesis, examination notes and diagnosis (`AppointmentSummary`, `AppointmentListItemResponse`). Test: `List_leaves_out_the_medical_texts_that_the_single_appointment_has`.
+  - Text that is not a number is sent as weight 0, so that the server refuses it instead of removing the stored weight.
+- **For later increments:**
+  - Increments 15 and 16: call `appointment.CheckMedicalRecordAccess(actor)` after `LockAsync`. The mapping to 403 and 409 is private in `UpdateMedicalRecordHandler`; move it out when the second handler needs it. Its messages name the medical record. Use `canEditMedicalRecord` in the UI.
+  - Increment 18: the appointment list, which can be filtered by pet, has the weight but not the diagnosis, so the pet history needs its own query.

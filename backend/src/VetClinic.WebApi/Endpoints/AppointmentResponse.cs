@@ -1,5 +1,7 @@
 namespace VetClinic.WebApi.Endpoints;
 
+/// <param name="Weight">Of the pet, in kilograms.</param>
+/// <param name="CanEditMedicalRecord">Whether the current user may change the medical fields now (BR-6).</param>
 /// <param name="AvailableTransitions">What the current user may ask for next. Asking can still fail on a data guard, such as a missing diagnosis.</param>
 public sealed record AppointmentResponse(
     Guid Id,
@@ -13,6 +15,11 @@ public sealed record AppointmentResponse(
     int DurationMinutes,
     DateTimeOffset EndTime,
     string Complaint,
+    decimal? Weight,
+    string? Anamnesis,
+    string? ExaminationNotes,
+    string? Diagnosis,
     string Status,
     bool CanBeRescheduled,
+    bool CanEditMedicalRecord,
     IReadOnlyList<AvailableTransitionResponse> AvailableTransitions);

@@ -85,7 +85,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 11 | Transition API and audit log | 9 | completed |
 | 12 | Appointment page: status actions and audit view | 10, 11 | completed |
 | 13 | Soft delete of owners and pets | 10 | completed |
-| 14 | Medical record fields | 12 | pending |
+| 14 | Medical record fields | 12 | completed |
 | 15 | Line items and total | 7, 14 | pending |
 | 16 | Prescriptions | 7, 14 | pending |
 | 17 | Payments, balance and closing | 15 | pending |
@@ -427,7 +427,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] `npm --prefix frontend test` passes with a test of the delete confirmation and the 409 message.
 
 ### Increment 14: Medical record fields
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 12
 - **Covers:** BR-6, BR-18
 
@@ -444,8 +444,8 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** the Domain check "may edit medical record" reused by line items and prescriptions.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: save succeeds for the assigned veterinarian in `InProgress`; returns 409 in each other status; returns 403 for another veterinarian and for an administrator; after saving a diagnosis, T3 fails only because there is no line item.
-- [ ] `npm --prefix frontend test` passes with tests of editable and read-only states.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: save succeeds for the assigned veterinarian in `InProgress`; returns 409 in each other status; returns 403 for another veterinarian and for an administrator; after saving a diagnosis, T3 fails only because there is no line item.
+- [x] `npm --prefix frontend test` passes with tests of editable and read-only states.
 
 ### Increment 15: Line items and total
 - **Status:** pending

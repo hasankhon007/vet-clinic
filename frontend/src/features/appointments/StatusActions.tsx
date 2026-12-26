@@ -14,8 +14,16 @@ import {
 import { ReasonDialog } from './ReasonDialog'
 import { statusNames } from './statusNames'
 
+interface StatusActionsProps {
+  appointment: Appointment
+  /** Whether the medical record form has changes that are not saved. */
+  hasUnsavedRecord: boolean
+  /** Called after a change to a status in which the medical record cannot be edited. */
+  onRecordClosed: () => void
+}
+
 /** Offers the transitions that the server returned for the signed-in user. The server decides about them (BR-1). */
-export function StatusActions({ appointment }: { appointment: Appointment }) {
+export function StatusActions({ appointment, hasUnsavedRecord, onRecordClosed }: StatusActionsProps) {
   const queryClient = useQueryClient()
   // The transition for which the reason or a confirmation is being asked.
   const [askingFor, setAskingFor] = useState<AvailableTransition | null>(null)
@@ -34,6 +42,28 @@ export function StatusActions({ appointment }: { appointment: Appointment }) {
       void queryClient.invalidateQueries({ queryKey: appointmentsKey })
     },
   })
+
+  function send(to: AppointmentStatus, reason: string | null) {
+    change.mutate(
+      { to, reason },
+      {
+        onSuccess: (updated) => {
+          if (!updated.canEditMedicalRecord) {
+            onRecordClosed()
+          }
+        },
+      },
+    )
+  }
+
+  // The form can be left over from a refused save. Going back to In progress keeps it, so that it can be saved then.
+  function losesRecord(to: AppointmentStatus) {
+    return hasUnsavedRecord && to !== 'InProgress'
+  }
+
+  const lossWarning = askingFor && losesRecord(askingFor.to) && (
+    <p>Unsaved changes in the medical record will be lost.</p>
+  )
 
   function closeDialog() {
     setAskingFor(null)
@@ -60,11 +90,11 @@ export function StatusActions({ appointment }: { appointment: Appointment }) {
             disabled={change.isPending}
             onClick={() => {
               // Closing needs no reason, but it cannot be undone.
-              if (transition.requiresReason || transition.to === 'Closed') {
+              if (transition.requiresReason || transition.to === 'Closed' || losesRecord(transition.to)) {
                 change.reset()
                 setAskingFor(transition)
               } else {
-                change.mutate({ to: transition.to, reason: null })
+                send(transition.to, null)
               }
             }}
           >
@@ -77,19 +107,22 @@ export function StatusActions({ appointment }: { appointment: Appointment }) {
           title={`Move to ${statusNames[askingFor.to]}`}
           error={change.error}
           isPending={change.isPending}
-          onSubmit={(reason) => change.mutate({ to: askingFor.to, reason })}
+          onSubmit={(reason) => send(askingFor.to, reason)}
           onClose={closeDialog}
-        />
+        >
+          {lossWarning}
+        </ReasonDialog>
       )}
       {askingFor && !askingFor.requiresReason && (
         <ConfirmDialog
           title={`Move to ${statusNames[askingFor.to]}`}
           error={change.error}
           isPending={change.isPending}
-          onSubmit={() => change.mutate({ to: askingFor.to, reason: null })}
+          onSubmit={() => send(askingFor.to, null)}
           onClose={closeDialog}
         >
-          <p>This cannot be undone.</p>
+          {askingFor.to === 'Closed' && <p>This cannot be undone.</p>}
+          {lossWarning}
         </ConfirmDialog>
       )}
     </section>
