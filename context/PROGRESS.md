@@ -319,3 +319,28 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - Until increment 17 the balance in `AppointmentStore.GetTransitionFactsAsync` is always zero, so T4 always passes its guard. Increments 15, 16 and 17 extend that method.
   - Increment 12: `availableTransitions` does not apply the data guards. The `detail` of a 409 says what is missing; a missing reason is a field error on `reason`. The `Appointment` type in the frontend does not have the new field yet.
   - Rows in `AuditEntries` cannot be deleted, also not by a test or a seeder, and they keep their appointment and user from being deleted.
+
+## Increment 12: Appointment page: status actions and audit view
+
+- **Date:** 2026-12-26
+- **Result:** completed
+- **Built:** in `features/appointments`, on the page `/appointments/:id`: `StatusActions` (one button for each entry of `availableTransitions`), `ReasonDialog` (native modal dialog) and `AuditLog` (table for administrators). `changeStatus` and `useAuditLog` in `api.ts`. README updated. No backend changes.
+- **Tests:** `npm --prefix frontend test`: 120 passed, 0 failed, 0 skipped (before: 95), also with `TZ=Pacific/Auckland`. Frontend lint and build succeeded. No new packages. Backend, run before the increment and not changed: Domain 224 passed, Integration 452 passed.
+- **Criteria:** the tests are in `appointments.test.tsx`, groups `status actions` and `audit log`.
+  - Returned transitions: `shows only the transitions that the server returned`, `shows no actions when the server returned no transition`.
+  - Reason: `... only with a reason` (T6, T8, T9, R1 to R4): an empty and a blank reason send no request. T1 to T4 and T7 are in `... with one click`, and T5 is in `T5: asks for confirmation before closing, without a reason`.
+  - 409: `shows what is missing after a 409 and keeps the status`, `shows a 409 in the dialog and keeps the reason and the status`.
+  - Audit section: `is absent and not requested for a veterinarian`.
+  - T1, T2, T6 and T7 in the UI: `shows the administrator what they and the veterinarian did`, and a successful build. The same steps were also done in headless Chrome with the API, the Vite server and a throwaway database, which was removed: the administrator then saw the four entries and the booking in the audit log.
+- **Manual checks:** at `http://localhost:5173`, book an appointment with the seeded veterinarian as `admin@vetclinic.local` and move it to Checked in. As `vet@vetclinic.local`, move it to In progress, try Ready and read what is missing, move it to On hold (try without a reason first) and back to In progress. As the administrator, open it again and read the audit log.
+- **Decisions and deviations:**
+  - The buttons are named after the target status, such as "Move to On hold", so that the UI holds no table of edges.
+  - The dialog also serves as the confirmation before cancelling. A transition without a reason happens with one click, except the final one to `Closed`, which asks for confirmation.
+  - Changed after review, at the user's request: closing (T5) no longer happens with one click but asks for confirmation in `ConfirmDialog`, which `ReasonDialog` now uses too. Test: `T5: asks for confirmation before closing, without a reason`; frontend tests still 120 passed, lint and build succeeded. `.claude/rules/ui.md` updated.
+  - After a refusal the appointment is loaded again, because a 409 can mean that somebody else changed it. The message stays.
+  - Messages of the server use the status names of the API, such as `CheckedIn`, while the page shows "Checked in".
+  - jsdom has no modal dialogs, so `src/test/setup.ts` has a small stand-in. Keeping the focus inside and the Escape key were checked in Chrome only.
+- **For later increments:**
+  - Every query about an appointment under `appointmentsKey` is refreshed after a status change. Invalidate the same key after a change of medical fields, line items, prescriptions or payments, so that the audit log is refreshed too.
+  - New audit actions (15, 17) need their name in `AuditEntry['action']` and `actionNames` in `AuditLog.tsx`. A value that is not a status is shown as the API sends it.
+  - Tests that open the appointment page as an administrator need a route for `GET /api/appointments/{id}/audit`; `signedInAs` in `appointments.test.tsx` has an empty one.

@@ -15,6 +15,6 @@ paths:
 - Hide actions a role cannot use, but still handle a 401, 403 or 409 from the API.
 - Every screen that loads data has loading, empty and error states.
 - Show the server's validation messages next to the field they belong to where possible.
-- Ask for confirmation before deleting, cancelling or deactivating. Collect a reason where `TASK.md` requires one.
+- Ask for confirmation before deleting, cancelling or deactivating, and before closing an appointment. Collect a reason where `TASK.md` requires one.
 - Use semantic HTML, give every input a label, and keep everything usable by keyboard.
 - Style with Tailwind CSS classes. Do not add a component library unless the plan calls for one.

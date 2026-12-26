@@ -1,12 +1,15 @@
 import { Link } from 'react-router'
 import { formatDateTime } from '../../shared/clinicTime'
 import { useClinicTimeZone, useCurrentUser } from '../auth/api'
+import { AuditLog } from './AuditLog'
 import { LoadedAppointment } from './LoadedAppointment'
+import { StatusActions } from './StatusActions'
 import { statusNames } from './statusNames'
 
 export function AppointmentPage() {
   const { data: user } = useCurrentUser()
   const timeZone = useClinicTimeZone()
+  const isAdministrator = user?.role === 'Administrator'
 
   return (
     <LoadedAppointment>
@@ -14,7 +17,7 @@ export function AppointmentPage() {
         <>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h1 className="text-2xl font-semibold">Appointment of {appointment.petName}</h1>
-            {user?.role === 'Administrator' && appointment.canBeRescheduled && (
+            {isAdministrator && appointment.canBeRescheduled && (
               <Link to={`/appointments/${appointment.id}/edit`} className="text-teal-700 underline">
                 Reschedule
               </Link>
@@ -43,6 +46,8 @@ export function AppointmentPage() {
             <dd>{appointment.administratorName}</dd>
           </dl>
           <p className="mt-2 text-sm text-slate-600">Times are in {timeZone} time.</p>
+          <StatusActions key={appointment.id} appointment={appointment} />
+          {isAdministrator && <AuditLog appointmentId={appointment.id} />}
         </>
       )}
     </LoadedAppointment>

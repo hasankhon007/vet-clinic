@@ -83,7 +83,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 9 | Booking and scheduling API | 4, 6, 8 | completed |
 | 10 | Appointments table and booking screens | 9 | completed |
 | 11 | Transition API and audit log | 9 | completed |
-| 12 | Appointment page: status actions and audit view | 10, 11 | pending |
+| 12 | Appointment page: status actions and audit view | 10, 11 | completed |
 | 13 | Soft delete of owners and pets | 10 | pending |
 | 14 | Medical record fields | 12 | pending |
 | 15 | Line items and total | 7, 14 | pending |
@@ -380,7 +380,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] Tests show that updating or deleting an audit entry fails both through `AppDbContext` and through raw SQL, and no API route changes audit entries.
 
 ### Increment 12: Appointment page: status actions and audit view
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 10, 11
 - **Covers:** BR-1, AC-6, T1, T2, T3, T4, T5, T6, T7, T8, T9, R1, R2, R3, R4
 
@@ -397,8 +397,8 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** appointment page sections and transition controls.
 
 **Completion criteria:**
-- [ ] `npm --prefix frontend test` passes with tests showing: only the returned transitions are rendered; a rollback cannot be submitted without a reason; a 409 is displayed and the status shown is unchanged; the audit section is absent for a veterinarian.
-- [ ] In the UI: administrator checks in (T1), veterinarian starts (T2), holds with a reason (T6) and resumes (T7), and the administrator sees those entries in the audit log.
+- [x] `npm --prefix frontend test` passes with tests showing: only the returned transitions are rendered; a rollback cannot be submitted without a reason; a 409 is displayed and the status shown is unchanged; the audit section is absent for a veterinarian.
+- [x] In the UI: administrator checks in (T1), veterinarian starts (T2), holds with a reason (T6) and resumes (T7), and the administrator sees those entries in the audit log.
 
 ### Increment 13: Soft delete of owners and pets
 - **Status:** pending

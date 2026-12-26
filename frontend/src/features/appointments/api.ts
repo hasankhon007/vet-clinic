@@ -14,6 +14,11 @@ export const appointmentStatuses = [
 
 export type AppointmentStatus = (typeof appointmentStatuses)[number]
 
+export interface AvailableTransition {
+  to: AppointmentStatus
+  requiresReason: boolean
+}
+
 export interface Appointment {
   id: string
   petId: string
@@ -29,6 +34,20 @@ export interface Appointment {
   complaint: string
   status: AppointmentStatus
   canBeRescheduled: boolean
+  /** What the signed-in user may ask for next. The server can still refuse it, for example without a diagnosis. */
+  availableTransitions: AvailableTransition[]
+}
+
+export interface AuditEntry {
+  id: number
+  userId: string
+  userName: string
+  /** ISO 8601 in UTC. */
+  time: string
+  action: 'Booked' | 'StatusChanged'
+  oldValue: string | null
+  newValue: string | null
+  reason: string | null
 }
 
 export interface AppointmentList {
@@ -54,6 +73,10 @@ export interface AppointmentFields {
 
 export const appointmentsKey = ['appointments']
 
+export function appointmentKey(id: string) {
+  return [...appointmentsKey, 'detail', id]
+}
+
 /** @param query The filters and the page as a query string, without the question mark. */
 export function useAppointments(query: string) {
   return useQuery({
@@ -67,10 +90,19 @@ export function useAppointments(query: string) {
 
 export function useAppointment(id: string) {
   return useQuery({
-    queryKey: [...appointmentsKey, 'detail', id],
+    queryKey: appointmentKey(id),
     queryFn: ({ signal }) => apiRequest<Appointment>(`/api/appointments/${encodeURIComponent(id)}`, { signal }),
     // The reschedule form takes its first values from this, so they must not come from an earlier visit.
     gcTime: 0,
+  })
+}
+
+/** The changes of an appointment, the oldest first. For administrators only. */
+export function useAuditLog(appointmentId: string) {
+  return useQuery({
+    queryKey: [...appointmentsKey, 'audit', appointmentId],
+    queryFn: ({ signal }) =>
+      apiRequest<AuditEntry[]>(`/api/appointments/${encodeURIComponent(appointmentId)}/audit`, { signal }),
   })
 }
 
@@ -87,4 +119,8 @@ export function bookAppointment(petId: string | null, fields: AppointmentFields)
 
 export function rescheduleAppointment(id: string, fields: AppointmentFields): Promise<Appointment> {
   return apiRequest(`/api/appointments/${encodeURIComponent(id)}`, { method: 'PUT', body: fields })
+}
+
+export function changeStatus(id: string, to: AppointmentStatus, reason: string | null): Promise<Appointment> {
+  return apiRequest(`/api/appointments/${encodeURIComponent(id)}/transitions`, { method: 'POST', body: { to, reason } })
 }

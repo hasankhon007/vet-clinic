@@ -4,7 +4,7 @@ import { startSession } from '../../shared/api/session'
 import { fromDateTimeInput } from '../../shared/clinicTime'
 import { fakeApi, json, problem } from '../../test/fakeApi'
 import { renderApp } from '../../test/renderApp'
-import type { Appointment } from './api'
+import type { Appointment, AppointmentStatus, AuditEntry } from './api'
 
 const rex = {
   id: 'pet-1',
@@ -40,6 +40,7 @@ const visit: Appointment = {
   complaint: 'Limping',
   status: 'Scheduled',
   canBeRescheduled: true,
+  availableTransitions: [],
 }
 
 const overlap = 'The veterinarian has another appointment at this time.'
@@ -53,6 +54,7 @@ function signedInAs(role: string, routes: Routes = {}) {
     'GET /api/veterinarians': () => json(veterinarians),
     'GET /api/pets?search=Re': () => json([rex]),
     'GET /api/pets/pet-1': () => json(rex),
+    'GET /api/appointments/appointment-1/audit': () => json([]),
     ...routes,
   })
 }
@@ -406,5 +408,414 @@ describe('appointment pages for a veterinarian', () => {
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeDefined()
     expect(api.requests.some((r) => r.path.startsWith('/api/appointments'))).toBe(false)
+  })
+})
+
+const transitionsPath = 'POST /api/appointments/appointment-1/transitions'
+
+function inStatus(status: AppointmentStatus, ...transitions: [AppointmentStatus, boolean][]): Appointment {
+  return {
+    ...visit,
+    status,
+    canBeRescheduled: status === 'Scheduled',
+    availableTransitions: transitions.map(([to, requiresReason]) => ({ to, requiresReason })),
+  }
+}
+
+function shownStatus() {
+  // The text of the table of facts, not of the buttons and the audit log.
+  return screen.getByText('Status', { selector: 'dt' }).nextElementSibling?.textContent
+}
+
+function statusButtons() {
+  const section = screen.getByRole('region', { name: 'Change status' })
+  return within(section)
+    .getAllByRole('button')
+    .map((button) => button.textContent)
+}
+
+describe('status actions', () => {
+  // BR-1
+  it('shows only the transitions that the server returned', async () => {
+    signedInAs('Administrator', {
+      'GET /api/appointments/appointment-1': () =>
+        json(inStatus('CheckedIn', ['Cancelled', true], ['Scheduled', true])),
+    })
+    renderApp('/appointments/appointment-1')
+
+    await screen.findByRole('region', { name: 'Change status' })
+    expect(statusButtons()).toEqual(['Move to Cancelled', 'Move to Scheduled'])
+  })
+
+  it('shows no actions when the server returned no transition', async () => {
+    signedInAs('Administrator', { 'GET /api/appointments/appointment-1': () => json(inStatus('Closed')) })
+    renderApp('/appointments/appointment-1')
+
+    expect(await screen.findByText('Closed')).toBeDefined()
+    expect(screen.queryByRole('region', { name: 'Change status' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Move to/ })).toBeNull()
+  })
+
+  it.each<[string, string, AppointmentStatus, AppointmentStatus, string, string]>([
+    ['T1', 'Administrator', 'Scheduled', 'CheckedIn', 'Move to Checked in', 'Checked in'],
+    ['T2', 'Veterinarian', 'CheckedIn', 'InProgress', 'Move to In progress', 'In progress'],
+    ['T3', 'Veterinarian', 'InProgress', 'Ready', 'Move to Ready', 'Ready'],
+    ['T4', 'Administrator', 'Ready', 'Paid', 'Move to Paid', 'Paid'],
+    ['T7', 'Veterinarian', 'OnHold', 'InProgress', 'Move to In progress', 'In progress'],
+  ])('%s: %s moves %s to %s with one click', async (_edge, role, from, to, button, shown) => {
+    let stored = inStatus(from, [to, false])
+    const api = signedInAs(role, {
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [transitionsPath]: () => json((stored = inStatus(to))),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.click(await screen.findByRole('button', { name: button }))
+
+    await waitFor(() => expect(shownStatus()).toBe(shown))
+    expect(api.requests.filter((r) => r.method === 'POST').map((r) => r.body)).toEqual([{ to, reason: null }])
+    expect(screen.queryByRole('button', { name: button })).toBeNull()
+  })
+
+  it.each<[string, string, AppointmentStatus, AppointmentStatus, string, string]>([
+    ['T6', 'Veterinarian', 'InProgress', 'OnHold', 'Move to On hold', 'On hold'],
+    ['T8', 'Administrator', 'Scheduled', 'Cancelled', 'Move to Cancelled', 'Cancelled'],
+    ['T9', 'Administrator', 'CheckedIn', 'Cancelled', 'Move to Cancelled', 'Cancelled'],
+    ['R1', 'Administrator', 'CheckedIn', 'Scheduled', 'Move to Scheduled', 'Scheduled'],
+    ['R2', 'Administrator', 'InProgress', 'CheckedIn', 'Move to Checked in', 'Checked in'],
+    ['R3', 'Administrator', 'Ready', 'InProgress', 'Move to In progress', 'In progress'],
+    ['R4', 'Administrator', 'Paid', 'Ready', 'Move to Ready', 'Ready'],
+  ])('%s: %s moves %s to %s only with a reason', async (_edge, role, from, to, button, shown) => {
+    let stored = inStatus(from, [to, true])
+    const before = stored
+    const api = signedInAs(role, {
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [transitionsPath]: () => json((stored = inStatus(to))),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.click(await screen.findByRole('button', { name: button }))
+    const dialog = within(await screen.findByRole('dialog', { name: button }))
+    await user.click(dialog.getByRole('button', { name: button }))
+    expect(dialog.getByText('Reason is required.')).toBeDefined()
+    await user.type(dialog.getByLabelText('Reason'), '   ')
+    await user.click(dialog.getByRole('button', { name: button }))
+
+    expect(dialog.getByLabelText('Reason').getAttribute('aria-invalid')).toBe('true')
+    expect(api.requests.some((r) => r.method === 'POST')).toBe(false)
+    expect(stored).toBe(before)
+
+    await user.type(dialog.getByLabelText('Reason'), 'Wrong pet')
+    await user.click(dialog.getByRole('button', { name: button }))
+
+    await waitFor(() => expect(shownStatus()).toBe(shown))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(api.requests.filter((r) => r.method === 'POST').map((r) => r.body)).toEqual([
+      { to, reason: '   Wrong pet' },
+    ])
+  })
+
+  it('T5: asks for confirmation before closing, without a reason', async () => {
+    let stored = inStatus('Paid', ['Closed', false])
+    const api = signedInAs('Administrator', {
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [transitionsPath]: () => json((stored = inStatus('Closed'))),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Move to Closed' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Move to Closed' }))
+    expect(dialog.getByText('This cannot be undone.')).toBeDefined()
+    expect(dialog.queryByLabelText('Reason')).toBeNull()
+    await user.click(dialog.getByRole('button', { name: 'Back' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(shownStatus()).toBe('Paid')
+    expect(api.requests.some((r) => r.method === 'POST')).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: 'Move to Closed' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move to Closed' }))
+
+    await waitFor(() => expect(shownStatus()).toBe('Closed'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(api.requests.filter((r) => r.method === 'POST').map((r) => r.body)).toEqual([
+      { to: 'Closed', reason: null },
+    ])
+  })
+
+  it('changes nothing when the dialog is left, and returns the focus', async () => {
+    const api = signedInAs('Administrator', {
+      'GET /api/appointments/appointment-1': () => json(inStatus('Scheduled', ['Cancelled', true])),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Move to Cancelled' }))
+    await user.type(screen.getByLabelText('Reason'), 'Owner called')
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move to Cancelled' }))
+    expect(shownStatus()).toBe('Scheduled')
+    expect(api.requests.some((r) => r.method === 'POST')).toBe(false)
+  })
+
+  // T3
+  it('shows what is missing after a 409 and keeps the status', async () => {
+    const missing = 'The appointment cannot move to Ready yet. The diagnosis is not filled in.'
+    const api = signedInAs('Veterinarian', {
+      'GET /api/appointments/appointment-1': () => json(inStatus('InProgress', ['Ready', false], ['OnHold', true])),
+      [transitionsPath]: () => problem(409, { detail: missing }),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Move to Ready' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe(missing)
+    // The appointment is loaded again, and the message stays.
+    await waitFor(() =>
+      expect(api.requests.filter((r) => r.path === '/api/appointments/appointment-1')).toHaveLength(2),
+    )
+    expect(shownStatus()).toBe('In progress')
+    expect(screen.getByRole('alert').textContent).toBe(missing)
+    expect(statusButtons()).toEqual(['Move to Ready', 'Move to On hold'])
+  })
+
+  // R2
+  it('shows a 409 in the dialog and keeps the reason and the status', async () => {
+    const refused = 'The appointment cannot move to CheckedIn yet. Line items must be removed first.'
+    signedInAs('Administrator', {
+      'GET /api/appointments/appointment-1': () => json(inStatus('InProgress', ['CheckedIn', true])),
+      [transitionsPath]: () => problem(409, { detail: refused }),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Move to Checked in' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.type(dialog.getByLabelText('Reason'), 'Started by mistake')
+    await user.click(dialog.getByRole('button', { name: 'Move to Checked in' }))
+
+    expect((await dialog.findByRole('alert')).textContent).toBe(refused)
+    expect(dialog.getByLabelText<HTMLTextAreaElement>('Reason').value).toBe('Started by mistake')
+    expect(shownStatus()).toBe('In progress')
+
+    await user.click(dialog.getByRole('button', { name: 'Back' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows the new status after a 409 caused by a change of somebody else', async () => {
+    let stored = inStatus('Scheduled', ['CheckedIn', false])
+    const refused = 'An appointment cannot move from Cancelled to CheckedIn.'
+    signedInAs('Administrator', {
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [transitionsPath]: () => {
+        stored = inStatus('Cancelled')
+        return problem(409, { detail: refused })
+      },
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Move to Checked in' }))
+
+    await waitFor(() => expect(shownStatus()).toBe('Cancelled'))
+    expect(screen.getByRole('alert').textContent).toBe(refused)
+    expect(screen.queryByRole('button', { name: /^Move to/ })).toBeNull()
+  })
+
+  it('shows the message of the server about the reason next to the field', async () => {
+    signedInAs('Administrator', {
+      'GET /api/appointments/appointment-1': () => json(inStatus('Scheduled', ['Cancelled', true])),
+      [transitionsPath]: () => problem(400, { errors: { reason: ['Reason can have at most 1000 characters.'] } }),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Move to Cancelled' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.type(dialog.getByLabelText('Reason'), 'Long')
+    await user.click(dialog.getByRole('button', { name: 'Move to Cancelled' }))
+
+    expect(await dialog.findByText('Reason can have at most 1000 characters.')).toBeDefined()
+    expect(dialog.getByLabelText('Reason').getAttribute('aria-invalid')).toBe('true')
+    expect(dialog.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows the new status in the table afterwards', async () => {
+    let stored = inStatus('Scheduled', ['CheckedIn', false])
+    signedInAs('Administrator', {
+      'GET /api/appointments': () => list([stored])(),
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [transitionsPath]: () => json((stored = inStatus('CheckedIn'))),
+    })
+    const { user } = renderApp('/appointments')
+    await user.click(await screen.findByRole('link', { name: '2030-01-08 10:00' }))
+    await user.click(await screen.findByRole('button', { name: 'Move to Checked in' }))
+    await waitFor(() => expect(shownStatus()).toBe('Checked in'))
+
+    await user.click(screen.getByRole('link', { name: 'Appointments' }))
+
+    expect(await screen.findByRole('row', { name: /Rex.*Checked in/ })).toBeDefined()
+  })
+})
+
+describe('audit log', () => {
+  const booked: AuditEntry = {
+    id: 1,
+    userId: 'user-1',
+    userName: 'Sam Fox',
+    time: '2030-01-07T20:15:00+00:00',
+    action: 'Booked',
+    oldValue: null,
+    newValue: 'Scheduled',
+    reason: null,
+  }
+
+  function auditRows() {
+    return within(screen.getByRole('table', { name: 'Audit log' }))
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) =>
+        within(row)
+          .getAllByRole('cell')
+          .map((cell) => cell.textContent),
+      )
+  }
+
+  // AC-6
+  it('shows an administrator the entries in clinic time, and a rollback right after it is made', async () => {
+    let stored = inStatus('CheckedIn', ['Scheduled', true])
+    let entries = [booked]
+    signedInAs('Administrator', {
+      'GET /api/appointments/appointment-1': () => json(stored),
+      'GET /api/appointments/appointment-1/audit': () => json(entries),
+      [transitionsPath]: () => {
+        stored = inStatus('Scheduled')
+        entries = [
+          booked,
+          {
+            ...booked,
+            id: 2,
+            time: '2030-01-08T04:50:00+00:00',
+            action: 'StatusChanged',
+            oldValue: 'CheckedIn',
+            newValue: 'Scheduled',
+            reason: 'Wrong pet',
+          },
+        ]
+        return json(stored)
+      },
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+    await screen.findByRole('table', { name: 'Audit log' })
+    expect(auditRows()).toEqual([['2030-01-08 01:15', 'Sam Fox', 'Booked', '', 'Scheduled', '']])
+
+    await user.click(screen.getByRole('button', { name: 'Move to Scheduled' }))
+    await user.type(screen.getByLabelText('Reason'), 'Wrong pet')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move to Scheduled' }))
+
+    await waitFor(() => expect(auditRows()).toHaveLength(2))
+    expect(auditRows()[1]).toEqual([
+      '2030-01-08 09:50',
+      'Sam Fox',
+      'Status changed',
+      'Checked in',
+      'Scheduled',
+      'Wrong pet',
+    ])
+  })
+
+  // A5
+  it('is absent and not requested for a veterinarian', async () => {
+    const api = signedInAs('Veterinarian', {
+      'GET /api/appointments/appointment-1': () => json(inStatus('CheckedIn', ['InProgress', false])),
+      'GET /api/appointments/appointment-1/audit': () => json([booked]),
+    })
+    renderApp('/appointments/appointment-1')
+
+    expect(await screen.findByRole('button', { name: 'Move to In progress' })).toBeDefined()
+    expect(screen.queryByRole('heading', { name: 'Audit log' })).toBeNull()
+    expect(api.requests.some((r) => r.path.endsWith('/audit'))).toBe(false)
+  })
+
+  it('shows a failure with a way to try again, and says when nothing is recorded', async () => {
+    let available = false
+    signedInAs('Administrator', {
+      'GET /api/appointments/appointment-1': () => json(visit),
+      'GET /api/appointments/appointment-1/audit': () => (available ? json([]) : problem(403, { detail: 'Refused.' })),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+    expect((await screen.findByRole('alert')).textContent).toBe('Refused.')
+
+    available = true
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByText('No changes are recorded.')).toBeDefined()
+  })
+
+  // T1, T2, T6 and T7, with a server that keeps the appointment between the two users.
+  it('shows the administrator what they and the veterinarian did', async () => {
+    let role = 'Administrator'
+    let status: AppointmentStatus = 'Scheduled'
+    const entries: AuditEntry[] = []
+    const offered: Record<string, [AppointmentStatus, boolean][]> = {
+      'Administrator Scheduled': [['CheckedIn', false]],
+      'Veterinarian CheckedIn': [['InProgress', false]],
+      'Veterinarian InProgress': [['OnHold', true]],
+      'Veterinarian OnHold': [['InProgress', false]],
+    }
+    const current = () => inStatus(status, ...(offered[`${role} ${status}`] ?? []))
+    signedInAs(role, {
+      'GET /api/auth/me': () =>
+        json({ id: role, email: 'me@vetclinic.local', role, employeeId: role, timeZone: 'Asia/Tashkent' }),
+      'POST /api/auth/login': ({ body }) => {
+        role = JSON.stringify(body).includes('vet@') ? 'Veterinarian' : 'Administrator'
+        return json({ accessToken: role, expiresAt: '2030-01-08T12:00:00+00:00' })
+      },
+      'GET /api/appointments': () => list([current()])(),
+      'GET /api/appointments/appointment-1': () => json(current()),
+      'GET /api/appointments/appointment-1/audit': () => json(entries),
+      [transitionsPath]: ({ body }) => {
+        const { to, reason } = body as { to: AppointmentStatus; reason: string | null }
+        entries.push({
+          ...booked,
+          id: entries.length + 1,
+          userName: role === 'Administrator' ? 'Sam Fox' : 'Dana Kim',
+          action: 'StatusChanged',
+          oldValue: status,
+          newValue: to,
+          reason,
+        })
+        status = to
+        return json(current())
+      },
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    async function signInAgain(email: string) {
+      await user.click(screen.getByRole('button', { name: 'Sign out' }))
+      await user.type(await screen.findByLabelText('Email'), email)
+      await user.type(screen.getByLabelText('Password'), 'a password')
+      await user.click(screen.getByRole('button', { name: 'Sign in' }))
+      await user.click(await screen.findByRole('link', { name: 'Appointments' }))
+      await user.click(await screen.findByRole('link', { name: '2030-01-08 10:00' }))
+    }
+
+    await user.click(await screen.findByRole('button', { name: 'Move to Checked in' }))
+    await waitFor(() => expect(shownStatus()).toBe('Checked in'))
+
+    await signInAgain('vet@vetclinic.local')
+    await user.click(await screen.findByRole('button', { name: 'Move to In progress' }))
+    await user.click(await screen.findByRole('button', { name: 'Move to On hold' }))
+    await user.type(screen.getByLabelText('Reason'), 'Waiting for the blood test')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move to On hold' }))
+    await user.click(await screen.findByRole('button', { name: 'Move to In progress' }))
+    await waitFor(() => expect(shownStatus()).toBe('In progress'))
+
+    await signInAgain('admin@vetclinic.local')
+    await screen.findByRole('table', { name: 'Audit log' })
+    expect(auditRows().map((cells) => cells.slice(1))).toEqual([
+      ['Sam Fox', 'Status changed', 'Scheduled', 'Checked in', ''],
+      ['Dana Kim', 'Status changed', 'Checked in', 'In progress', ''],
+      ['Dana Kim', 'Status changed', 'In progress', 'On hold', 'Waiting for the blood test'],
+      ['Dana Kim', 'Status changed', 'On hold', 'In progress', ''],
+    ])
   })
 })
