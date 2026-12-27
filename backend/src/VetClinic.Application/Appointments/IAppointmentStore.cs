@@ -21,6 +21,9 @@ public interface IAppointmentStore
     /// <summary>Whether any of these pets has an appointment that is not in a terminal status (BR-16).</summary>
     Task<bool> AnyOpenAsync(Guid[] petIds, CancellationToken cancellationToken);
 
+    /// <summary>Whether this veterinarian has an appointment that is not in a terminal status (BR-20).</summary>
+    Task<bool> AnyOpenOfVeterinarianAsync(Guid veterinarianId, CancellationToken cancellationToken);
+
     /// <summary>
     /// The appointment to change, with its row locked until the transaction ends. Every command that changes an
     /// appointment calls this first, inside <see cref="Transactions.ITransactionRunner"/>.

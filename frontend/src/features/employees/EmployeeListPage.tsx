@@ -4,6 +4,7 @@ import { ErrorMessage } from '../../shared/ui/ErrorMessage'
 import { LoadingState } from '../../shared/ui/LoadingState'
 import { roleNames } from '../layout/roleNames'
 import { useEmployees } from './api'
+import { DeactivateAction } from './DeactivateAction'
 
 export function EmployeeListPage() {
   const employees = useEmployees()
@@ -49,13 +50,16 @@ export function EmployeeListPage() {
                   <td className="py-2 pr-4">{employee.email}</td>
                   <td className="py-2 pr-4">{employee.isActive ? 'Active' : 'Deactivated'}</td>
                   <td className="py-2">
-                    <Link
-                      to={`/employees/${employee.id}`}
-                      aria-label={`Edit ${employee.fullName}`}
-                      className="text-teal-700 underline"
-                    >
-                      Edit
-                    </Link>
+                    <div className="flex flex-wrap gap-x-4">
+                      <Link
+                        to={`/employees/${employee.id}`}
+                        aria-label={`Edit ${employee.fullName}`}
+                        className="text-teal-700 underline"
+                      >
+                        Edit
+                      </Link>
+                      {employee.isActive && <DeactivateAction id={employee.id} name={employee.fullName} />}
+                    </div>
                   </td>
                 </tr>
               ))}

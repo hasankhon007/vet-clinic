@@ -34,6 +34,10 @@ public static class EmployeeEndpoints
             return TypedResults.Ok(ToResponse(employee));
         });
 
+        employees.MapPost("/{id:guid}/deactivate", async (
+            Guid id, DeactivateEmployeeHandler handler, CancellationToken cancellationToken) =>
+            TypedResults.Ok(ToResponse(await handler.HandleAsync(id, cancellationToken))));
+
         endpoints.MapGet("/api/veterinarians", async (ListVeterinariansHandler handler, CancellationToken cancellationToken) =>
         {
             var list = await handler.HandleAsync(cancellationToken);

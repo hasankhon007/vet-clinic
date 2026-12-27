@@ -567,3 +567,27 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - Increment 21: there is no `GET /api/payments` (decided by the user). A "My payments" page takes the payments from each appointment (`GET /api/appointments`, then `GET /api/appointments/{id}`). The same holds for prescriptions.
   - A new read for pet owners needs `Policies.AnyRole`, a record check with `RecordAccess`, and an entry in `OwnerReads` and in the reviewed fields in `PetOwnerReadApiTests`.
   - Increment 21: the owner screens show names only, not codes or IDs.
+
+## Increment 20: Employee deactivation
+
+- **Date:** 2026-12-27
+- **Result:** completed
+- **Built:**
+  - `POST /api/employees/{id}/deactivate` for administrators: no body, 200 with the employee response. 404 for an unknown ID; 409 for a veterinarian with an open appointment, for the last active administrator and for an employee who is already deactivated.
+  - `Employee.Deactivate`, `DeactivateEmployeeHandler`, `IEmployeeStore.LockActiveAdministratorsAsync`, `IAppointmentStore.AnyOpenOfVeterinarianAsync`. No schema change, migration or new package.
+  - UI: a Deactivate action with a confirmation for each active employee in the list (`features/employees/DeactivateAction`). README's current state updated.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 287 passed, Integration 649 passed, 0 failed, 0 skipped (before: 285 and 628). `dotnet build --no-incremental`: 0 warnings, 0 errors. `npm --prefix frontend test`: 163 passed, 0 failed, 0 skipped (before: 160); lint and build succeeded.
+- **Criteria:** the backend tests are in `EmployeeDeactivationApiTests`, except where named.
+  - Sign-in and token: `Deactivated_employee_cannot_sign_in_and_the_issued_token_returns_401` (veterinarian and administrator).
+  - Assignment block: `Booking_or_rescheduling_to_a_deactivated_veterinarian_returns_409`.
+  - Booking at the same moment: `Booking_or_rescheduling_waits_for_a_deactivation_in_progress_and_returns_409` (added in review; fails without the employee lock) and `Booking_and_deactivating_a_veterinarian_at_once_let_only_one_succeed`.
+  - Refusals: `Veterinarian_with_an_open_appointment_returns_409_and_stays_active` (six statuses), `Veterinarian_with_only_closed_and_cancelled_appointments_is_deactivated`, `Last_active_administrator_returns_409_until_another_one_is_active`, `Only_an_administrator_may_deactivate_an_employee` (veterinarian, pet owner, anonymous). No delete route: `EmployeeApiTests.There_is_no_way_to_delete_an_employee`.
+  - Parallel requests: `Two_administrators_deactivating_each_other_at_once_leave_one_active`. `Deactivating_an_administrator_waits_for_the_deactivation_of_another_in_progress` and `Deactivation_waits_for_a_booking_of_the_veterinarian_in_progress` failed with the matching lock temporarily removed.
+  - UI: `employees.test.tsx`, `asks for confirmation and sends nothing when the administrator goes back`, `deactivates after the confirmation and shows the employee as deactivated`, `shows why the server refused and keeps the employee active`, and a successful build.
+- **Manual checks:** sign in at `http://localhost:5173` as `admin@vetclinic.local`, open Employees, create a veterinarian, deactivate them (go back once first) and check that they cannot sign in; try to deactivate yourself while you are the only active administrator and read the message.
+- **Decisions and deviations:**
+  - Deactivating an already deactivated employee returns 409, as deleting a deleted record does (A19). `TASK.md` and the plan do not say.
+  - An administrator may deactivate their own account when another administrator is active. Their token then stops working.
+  - `PetOwnerReadApiTests.Pet_owner_cannot_create_change_or_delete_anything` has the new write endpoint in its list.
+  - Each test of the last administrator uses a database of its own, because other tests add administrators to the shared one.
+- **For later increments:** nothing

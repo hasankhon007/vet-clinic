@@ -91,7 +91,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 17 | Payments, balance and closing | 15 | completed |
 | 18 | Pet card history | 13, 15 | completed |
 | 19 | Pet owner read API | 13, 16, 17, 18 | completed |
-| 20 | Employee deactivation | 4, 9 | pending |
+| 20 | Employee deactivation | 4, 9 | completed |
 | 21 | Pet owner screens and release check | 19, 20 | pending |
 
 ## Increments
@@ -578,7 +578,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] A test signs in as the seeded pet owner and gets the seeded pet and its appointment with its prescription and payment; starting the API twice does not duplicate them.
 
 ### Increment 20: Employee deactivation
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 4, 9
 - **Covers:** BR-18, BR-20, AC-14
 
@@ -598,10 +598,10 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** none.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with a test showing: after deactivation through the API, sign-in fails and a request with the previously issued token returns 401.
-- [ ] Tests show: booking or rescheduling to the deactivated veterinarian returns 409; deactivating a veterinarian returns 409 with an appointment in each non-terminal status and succeeds with only `Closed` and `Cancelled` ones; deactivating the last active administrator returns 409 and succeeds when another active one exists; veterinarian and pet owner get 403; no `DELETE` employee route exists.
-- [ ] A test with two active administrators sends parallel requests deactivating each: at least one active administrator remains.
-- [ ] `npm --prefix frontend test` passes with a test of the confirmation and the 409 message.
+- [x] `dotnet test backend/VetClinic.slnx` passes with a test showing: after deactivation through the API, sign-in fails and a request with the previously issued token returns 401.
+- [x] Tests show: booking or rescheduling to the deactivated veterinarian returns 409; deactivating a veterinarian returns 409 with an appointment in each non-terminal status and succeeds with only `Closed` and `Cancelled` ones; deactivating the last active administrator returns 409 and succeeds when another active one exists; veterinarian and pet owner get 403; no `DELETE` employee route exists.
+- [x] A test with two active administrators sends parallel requests deactivating each: at least one active administrator remains.
+- [x] `npm --prefix frontend test` passes with a test of the confirmation and the 409 message.
 
 ### Increment 21: Pet owner screens and release check
 - **Status:** pending

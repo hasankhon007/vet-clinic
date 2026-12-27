@@ -130,6 +130,12 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
                 && !AppointmentStateMachine.TerminalStatuses.Contains(appointment.Status),
             cancellationToken);
 
+    public Task<bool> AnyOpenOfVeterinarianAsync(Guid veterinarianId, CancellationToken cancellationToken) =>
+        dbContext.Appointments.AnyAsync(
+            appointment => appointment.VeterinarianId == veterinarianId
+                && !AppointmentStateMachine.TerminalStatuses.Contains(appointment.Status),
+            cancellationToken);
+
     // The query is not composed further, so that PostgreSQL gets the lock clause at its end.
     public async Task<Appointment?> LockAsync(Guid appointmentId, CancellationToken cancellationToken) =>
         (await dbContext.Appointments

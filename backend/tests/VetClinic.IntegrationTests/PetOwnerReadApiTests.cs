@@ -217,6 +217,7 @@ public class PetOwnerReadApiTests(ApiFixture api, FixedTimeApi fixedTime) : ICla
             [("POST", "/api/employees/")] =
                 (default, new CreateEmployeeRequest(marker, "Veterinarian", null, email, api.Password)),
             [("PUT", "/api/employees/{id:guid}")] = (own.VeterinarianId, new UpdateEmployeeRequest(marker, null)),
+            [("POST", "/api/employees/{id:guid}/deactivate")] = (own.VeterinarianId, null),
             [("POST", "/api/services/")] = (default, service),
             [("PUT", "/api/services/{id:guid}")] = (own.ServiceId, service),
             [("POST", "/api/services/{id:guid}/activate")] = (own.ServiceId, null),

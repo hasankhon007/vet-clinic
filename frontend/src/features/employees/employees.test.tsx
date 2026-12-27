@@ -78,6 +78,59 @@ describe('employee list', () => {
   )
 })
 
+// BR-20
+describe('employee deactivation', () => {
+  it('asks for confirmation and sends nothing when the administrator goes back', async () => {
+    const api = signedInAs('Administrator', { 'GET /api/employees': () => json([former, vet]) })
+    const { user } = renderApp('/employees')
+
+    await user.click(await screen.findByRole('button', { name: 'Deactivate Vera Smith' }))
+    const dialog = screen.getByRole('dialog', { name: 'Deactivate employee' })
+    expect(within(dialog).getByText(/Vera Smith will no longer be able to sign in/)).toBeDefined()
+    await user.click(within(dialog).getByRole('button', { name: 'Back' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(api.requests.some((r) => r.method === 'POST')).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Deactivate Adam Gray' })).toBeNull()
+  })
+
+  it('deactivates after the confirmation and shows the employee as deactivated', async () => {
+    let stored = vet
+    const api = signedInAs('Administrator', {
+      'GET /api/employees': () => json([stored]),
+      'POST /api/employees/employee-1/deactivate': () => {
+        stored = { ...vet, isActive: false }
+        return json(stored)
+      },
+    })
+    const { user } = renderApp('/employees')
+
+    await user.click(await screen.findByRole('button', { name: 'Deactivate Vera Smith' }))
+    await user.click(screen.getByRole('button', { name: 'Deactivate employee' }))
+
+    expect(await screen.findByRole('cell', { name: 'Deactivated' })).toBeDefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Deactivate Vera Smith' })).toBeNull()
+    expect(api.requests.filter((r) => r.method === 'POST')).toHaveLength(1)
+  })
+
+  it('shows why the server refused and keeps the employee active', async () => {
+    const detail = 'The veterinarian has an appointment that is not closed or cancelled, and cannot be deactivated.'
+    signedInAs('Administrator', {
+      'GET /api/employees': () => json([vet]),
+      'POST /api/employees/employee-1/deactivate': () => problem(409, { detail }),
+    })
+    const { user } = renderApp('/employees')
+
+    await user.click(await screen.findByRole('button', { name: 'Deactivate Vera Smith' }))
+    await user.click(screen.getByRole('button', { name: 'Deactivate employee' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'Deactivate employee' })
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(detail)
+    expect(screen.getByRole('cell', { name: 'Active', hidden: true })).toBeDefined()
+  })
+})
+
 describe('employee form', () => {
   it('creates a veterinarian, who then appears in the list', async () => {
     const stored: Employee[] = []
