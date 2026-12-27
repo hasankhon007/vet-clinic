@@ -591,3 +591,26 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - `PetOwnerReadApiTests.Pet_owner_cannot_create_change_or_delete_anything` has the new write endpoint in its list.
   - Each test of the last administrator uses a database of its own, because other tests add administrators to the shared one.
 - **For later increments:** nothing
+
+## Increment 21: Pet owner screens and release check
+
+- **Date:** 2026-12-27
+- **Result:** completed
+- **Built:**
+  - Pages of the pet owner in `frontend/src/features/portal`: `/my/profile`, `/my/pets`, `/my/pets/:id` (card and history), `/my/appointments` (paginated), `/my/appointments/:id` (booking data, medical record, line items without codes, prescriptions, payments and balance) and `/my/payments`. No backend or schema change and no new package.
+  - Shared with the staff pages: `AppointmentFacts`, `AppointmentResults` and `PetFacts` (moved out of the staff pages), and `LoadedPet` and `LoadedAppointment`, which show a `notFound` element for a 404 when one is given.
+  - `PlaceholderPage` removed, because every page of the navigation is built.
+  - README: "What it does" in place of the current state, where to run the commands, `npm ci`, and the pages of the pet owner.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 287 passed, Integration 649 passed, 0 failed, 0 skipped (unchanged). `dotnet build`: 0 warnings, 0 errors. `npm --prefix frontend test`: 182 passed, 0 failed, 0 skipped (before: 163). Frontend lint and build succeeded.
+- **Criteria:**
+  - No edit controls and not-found page: `features/portal/portal.test.tsx`, among them `the appointment page shows the record, prescriptions and payments without any control` and `%s, which answers 404, shows the not-found page`.
+  - Seeded pet owner in the UI: headless Chrome against the API and the Vite server with a new database. Signed in as `owner@vetclinic.local`: My pets listed `Seeded Dog` only; its page, its appointment, My appointments, My payments and My profile showed the seeded data without form fields or edit actions; `/my/pets/<Seeded Cat>` and `/pets/<Seeded Cat>` showed Page not found; no script errors.
+  - Clean checkout: the files of `git ls-files -co --exclude-standard` copied to a temporary folder (working tree, not a clone of a commit), `.env` created from `.env.example` and exported, then backend build and tests (287 and 649), `npm ci`, frontend build, lint and tests (182) all passed, and database, API and UI started as the README says. `COMPOSE_PROJECT_NAME` was set so that the existing local database was not used; that database and its containers were then removed.
+- **Manual checks:** at `http://localhost:5173`, sign in as `owner@vetclinic.local`, open the four pages of the navigation, the seeded pet and its appointment, and check that nothing can be changed. Open `/my/pets/5eed0000-0000-4000-8000-000000000004` and read Page not found.
+- **Decisions and deviations:**
+  - The pages of the pet owner have their own addresses under `/my`. The staff addresses still show Page not found to a pet owner.
+  - There is no list of payments in the API, so My payments reads every page of the appointments list and then each appointment (decided in increment 19). The number of requests grows with the number of appointments.
+  - Prescriptions have no page of their own; they are on the page of their appointment, as the navigation of increment 3 has no entry for them.
+  - The owner pages show names of staff, but no price list codes or IDs.
+  - `npm --prefix frontend ci` in the README, so that a fresh checkout gets the locked versions and `package-lock.json` is not rewritten.
+- **For later increments:** nothing, this was the last one.

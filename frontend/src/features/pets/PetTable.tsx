@@ -1,7 +1,14 @@
 import { Link } from 'react-router'
 import type { Pet } from './api'
 
-export function PetTable({ pets, showOwner = false }: { pets: Pet[]; showOwner?: boolean }) {
+interface PetTableProps {
+  pets: Pet[]
+  showOwner?: boolean
+  /** Where the pages of the single pets are. */
+  basePath?: string
+}
+
+export function PetTable({ pets, showOwner = false, basePath = '/pets' }: PetTableProps) {
   return (
     <div className="mt-4 overflow-x-auto">
       <table className="w-full text-left">
@@ -18,7 +25,7 @@ export function PetTable({ pets, showOwner = false }: { pets: Pet[]; showOwner?:
           {pets.map((pet) => (
             <tr key={pet.id} className="border-b border-slate-200">
               <td className="py-2 pr-4">
-                <Link to={`/pets/${pet.id}`} className="text-teal-700 underline">
+                <Link to={`${basePath}/${pet.id}`} className="text-teal-700 underline">
                   {pet.name}
                 </Link>
               </td>

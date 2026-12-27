@@ -92,7 +92,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 18 | Pet card history | 13, 15 | completed |
 | 19 | Pet owner read API | 13, 16, 17, 18 | completed |
 | 20 | Employee deactivation | 4, 9 | completed |
-| 21 | Pet owner screens and release check | 19, 20 | pending |
+| 21 | Pet owner screens and release check | 19, 20 | completed |
 
 ## Increments
 
@@ -604,7 +604,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] `npm --prefix frontend test` passes with a test of the confirmation and the 409 message.
 
 ### Increment 21: Pet owner screens and release check
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 19, 20
 - **Covers:** AC-1, AC-12
 
@@ -621,9 +621,9 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** none.
 
 **Completion criteria:**
-- [ ] `npm --prefix frontend test` passes with tests showing owner pages have no edit controls and a 404 shows the not-found page.
-- [ ] In the UI the seeded pet owner sees their seeded pet and its appointment and does not see the second owner's pet, and opening the second owner's pet URL shows the not-found page.
-- [ ] On a fresh clone, following only the README (including creating `.env` from `.env.example` and exporting its variables), the backend and frontend build and all tests pass.
+- [x] `npm --prefix frontend test` passes with tests showing owner pages have no edit controls and a 404 shows the not-found page.
+- [x] In the UI the seeded pet owner sees their seeded pet and its appointment and does not see the second owner's pet, and opening the second owner's pet URL shows the not-found page.
+- [x] On a fresh clone, following only the README (including creating `.env` from `.env.example` and exporting its variables), the backend and frontend build and all tests pass.
 
 ## Requirements coverage
 

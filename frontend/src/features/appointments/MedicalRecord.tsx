@@ -11,11 +11,14 @@ import { MedicalRecordForm } from './MedicalRecordForm'
 interface MedicalRecordProps {
   appointment: Appointment
   /** Tells whether the form has unsaved changes, each time that this changes. */
-  onUnsavedChange: (hasChanges: boolean) => void
+  onUnsavedChange?: (hasChanges: boolean) => void
 }
 
+// The same function on every render, as the form requires.
+const ignore = () => {}
+
 /** The medical fields: a form when the server says that the signed-in user may change them (BR-6), otherwise text. */
-export function MedicalRecord({ appointment, onUnsavedChange }: MedicalRecordProps) {
+export function MedicalRecord({ appointment, onUnsavedChange = ignore }: MedicalRecordProps) {
   const queryClient = useQueryClient()
 
   const save = useMutation({

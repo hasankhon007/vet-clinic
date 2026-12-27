@@ -8,12 +8,18 @@ import { statusNames } from '../appointments/statusNames'
 import { useClinicTimeZone } from '../auth/api'
 import { usePetHistory, type PetHistory as History } from './api'
 
+interface PetHistoryProps {
+  petId: string
+  /** Where the pages of the single appointments are. */
+  appointmentsPath?: string
+}
+
 /** The past visits, weights and vaccinations on the card of one pet. */
-export function PetHistory({ petId }: { petId: string }) {
+export function PetHistory({ petId, appointmentsPath = '/appointments' }: PetHistoryProps) {
   const history = usePetHistory(petId)
 
   if (history.data) {
-    return <Sections history={history.data} />
+    return <Sections history={history.data} appointmentsPath={appointmentsPath} />
   }
 
   return history.error ? (
@@ -26,10 +32,10 @@ export function PetHistory({ petId }: { petId: string }) {
   )
 }
 
-function Sections({ history }: { history: History }) {
+function Sections({ history, appointmentsPath }: { history: History; appointmentsPath: string }) {
   const timeZone = useClinicTimeZone()
   const appointmentLink = (id: string, startTime: string) => (
-    <Link key="start" to={`/appointments/${id}`} className="text-teal-700 underline">
+    <Link key="start" to={`${appointmentsPath}/${id}`} className="text-teal-700 underline">
       {formatDateTime(startTime, timeZone)}
     </Link>
   )

@@ -13,7 +13,7 @@ import { useRecordListMutation } from './useRecordListMutation'
  * The services and medications of an appointment with the total of the server. They can be changed when the server says
  * that the signed-in user may change the medical record (BR-6).
  */
-export function LineItems({ appointment }: { appointment: Appointment }) {
+export function LineItems({ appointment, showCodes = true }: { appointment: Appointment; showCodes?: boolean }) {
   // The item whose removal is being confirmed.
   const [removing, setRemoving] = useState<LineItem | null>(null)
   const change = useRecordListMutation(appointment.id, ({ id, quantity }: { id: string; quantity: number | null }) =>
@@ -52,7 +52,8 @@ export function LineItems({ appointment }: { appointment: Appointment }) {
               {appointment.lineItems.map((item) => (
                 <tr key={item.id} className="border-b border-slate-200">
                   <td className="py-2 pr-4">
-                    {item.name} ({item.code})
+                    {item.name}
+                    {showCodes && ` (${item.code})`}
                   </td>
                   <td className="py-2 pr-4">
                     {canEdit ? (

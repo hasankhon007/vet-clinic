@@ -20,7 +20,6 @@ import { NewEmployeePage } from './features/employees/NewEmployeePage'
 import { HomePage } from './features/layout/HomePage'
 import { NotFoundPage } from './features/layout/NotFoundPage'
 import { pages } from './features/layout/pages'
-import { PlaceholderPage } from './features/layout/PlaceholderPage'
 import { EditOwnerPage } from './features/owners/EditOwnerPage'
 import { NewOwnerPage } from './features/owners/NewOwnerPage'
 import { OwnerDetailPage } from './features/owners/OwnerDetailPage'
@@ -29,9 +28,15 @@ import { EditPetPage } from './features/pets/EditPetPage'
 import { NewPetPage } from './features/pets/NewPetPage'
 import { PetDetailPage } from './features/pets/PetDetailPage'
 import { PetListPage } from './features/pets/PetListPage'
+import { MyAppointmentPage } from './features/portal/MyAppointmentPage'
+import { MyAppointmentsPage } from './features/portal/MyAppointmentsPage'
+import { MyPaymentsPage } from './features/portal/MyPaymentsPage'
+import { MyPetPage } from './features/portal/MyPetPage'
+import { MyPetsPage } from './features/portal/MyPetsPage'
+import { MyProfilePage } from './features/portal/MyProfilePage'
 import { getToken, subscribeToSession } from './shared/api/session'
 
-// The pages that are built. The others show a placeholder.
+// The pages of the navigation, by their path.
 const pageElements: Record<string, ReactNode> = {
   '/appointments': <AppointmentListPage />,
   '/owners': <OwnerListPage />,
@@ -39,6 +44,10 @@ const pageElements: Record<string, ReactNode> = {
   '/employees': <EmployeeListPage />,
   '/services': <ServiceListPage />,
   '/medications': <MedicationListPage />,
+  '/my/profile': <MyProfilePage />,
+  '/my/pets': <MyPetsPage />,
+  '/my/appointments': <MyAppointmentsPage />,
+  '/my/payments': <MyPaymentsPage />,
 }
 
 export default function App() {
@@ -66,7 +75,7 @@ export default function App() {
             path={page.path}
             element={
               <RequireRole roles={page.roles}>
-                {pageElements[page.path] ?? <PlaceholderPage title={page.title} />}
+                {pageElements[page.path]}
               </RequireRole>
             }
           />
@@ -188,6 +197,22 @@ export default function App() {
           element={
             <RequireRole roles={['Administrator']}>
               <EditMedicationPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/my/pets/:id"
+          element={
+            <RequireRole roles={['PetOwner']}>
+              <MyPetPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/my/appointments/:id"
+          element={
+            <RequireRole roles={['PetOwner']}>
+              <MyAppointmentPage />
             </RequireRole>
           }
         />

@@ -2,7 +2,15 @@
 
 Web application for running a veterinary clinic: owners, pets, appointments, prescriptions and payments.
 
-Current state: users sign in through the UI and see the navigation of their role, and the API enforces the roles. An administrator manages employees and their login accounts and deactivates employees, manages owners, including their logins, adds pets to them, and maintains the price list of services and medications. An administrator also deletes owners and pets that have no open appointment; they leave the lists and search, and their past appointments stay readable. Veterinarians find and read owners and pets and read the price list. Staff browse appointments in a table filtered by status, date, veterinarian and pet, and an administrator books and reschedules them. On the page of an appointment, staff move it through its lifecycle, the assigned veterinarian records the weight, anamnesis, examination notes and diagnosis while it is in progress and adds services and medications from the price list, for which the appointment shows the total, and records prescriptions, an administrator records payments against the balance, marks the appointment paid and closes it, and reads the audit log of its changes. The page of a pet, also of a deleted one, shows staff its appointments with their diagnoses, its weight history and its vaccinations. A pet owner reads their own profile, pets, pet history and appointments, with prescriptions and payments, through the API; the pages of the pet owner are still placeholders, as are those of the other clinic features.
+## What it does
+
+- **Administrator:** manages employees and their logins and deactivates them, manages owners, their logins and their pets, and maintains the price list of services and medications. Deletes owners and pets that have no open appointment; they leave the lists and search, and their past appointments stay readable. Books and reschedules appointments, checks pets in, records payments, closes appointments and reads the audit log.
+- **Veterinarian:** reads owners, pets and the price list. On the appointments assigned to them, records the weight, anamnesis, examination notes and diagnosis, adds services and medications, and writes prescriptions.
+- **Pet owner:** reads their own profile, pets, pet history, appointments with their prescriptions, and payments. Cannot change anything.
+
+Staff browse appointments in a table filtered by status, date, veterinarian and pet, and move them through their lifecycle. The page of a pet shows its appointments with their diagnoses, its weight history and its vaccinations.
+
+The requirements are in [`TASK.md`](TASK.md). There is no online booking and no self-registration.
 
 ## Stack
 
@@ -18,7 +26,7 @@ Current state: users sign in through the UI and see the navigation of their role
 
 ## Configuration
 
-Copy the example file and set your own values in `.env`. The file is ignored by git.
+The commands in this file are run from the repository root, in bash or zsh. Copy the example file and set your own values in `.env`. The file is ignored by git.
 
 ```bash
 cp .env.example .env
@@ -44,8 +52,6 @@ The database keeps the password it was first created with. To change it, remove 
 
 ## Run
 
-Run from the repository root.
-
 ```bash
 # Terminal 1: database on localhost:5432, then API on http://localhost:5080
 set -a; source .env; set +a
@@ -53,7 +59,7 @@ docker compose up -d --wait
 dotnet run --project backend/src/VetClinic.WebApi
 
 # Terminal 2: UI on http://localhost:5173
-npm --prefix frontend install
+npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
@@ -82,6 +88,8 @@ Their IDs are fixed: the dog is `5eed0000-0000-4000-8000-000000000001`, its appo
 
 Changing `Seed__Password` does not change accounts that already exist. To create them again, remove the data with `docker compose down -v`.
 
+The pet owner sees My profile, My pets, My appointments and My payments. Signed in as `owner@vetclinic.local`, the list of pets has `Seeded Dog` only, and `http://localhost:5173/my/pets/5eed0000-0000-4000-8000-000000000004`, the address of `Seeded Cat`, shows Page not found.
+
 ## Sign in to the API
 
 ```bash
@@ -106,15 +114,18 @@ A record of another owner, a deleted pet and its appointments, and an unknown ID
 
 ## Build and test
 
+Docker must be running for the tests.
+
 ```bash
 dotnet build backend/VetClinic.slnx
 dotnet test backend/VetClinic.slnx
+npm --prefix frontend ci
 npm --prefix frontend run build
 npm --prefix frontend run lint
 npm --prefix frontend test
 ```
 
-The frontend commands need `npm --prefix frontend install` first. The frontend tests run once and need neither the API nor Docker.
+`npm --prefix frontend ci` installs the versions of `package-lock.json`. The frontend tests run once and need neither the API nor Docker.
 
 The integration tests start their own PostgreSQL container and need only Docker, not `.env`.
 
