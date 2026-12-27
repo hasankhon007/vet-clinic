@@ -21,7 +21,7 @@ interface PetPickerProps {
 /** Finds a pet by name or chip number and chooses it. It is not a form, so that it can be part of one. */
 export function PetPicker({ petId, onChange, errors, compact }: PetPickerProps) {
   return (
-    <fieldset className="flex min-w-0 flex-col gap-2">
+    <fieldset data-focus-scope className="flex min-w-0 flex-col gap-2">
       <legend className={compact ? 'sr-only' : 'mb-1 font-semibold'}>Pet</legend>
       {petId ? (
         <ChosenPet petId={petId} compact={compact} onClear={() => onChange(null)} />
@@ -83,7 +83,7 @@ function PetResults({ search, onChoose }: { search: string; onChoose: (petId: st
   const pets = usePetSearch(search)
 
   if (pets.error) {
-    return <ErrorState message={pets.error.message} onRetry={() => void pets.refetch()} />
+    return <ErrorState error={pets.error} onRetry={() => void pets.refetch()} />
   }
 
   if (!pets.data) {

@@ -1,9 +1,10 @@
+import { PageHeader } from '../../shared/ui/PageHeader'
 import { EmployeeForm } from './EmployeeForm'
 
 export function NewEmployeePage() {
   return (
     <>
-      <h1 className="text-2xl font-semibold">New employee</h1>
+      <PageHeader title="New employee" />
       <EmployeeForm />
     </>
   )

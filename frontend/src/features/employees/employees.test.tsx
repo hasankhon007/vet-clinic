@@ -49,7 +49,7 @@ describe('employee list', () => {
     expect(within(active).getByText('Active')).toBeDefined()
     expect(within(active).getByText('Surgery')).toBeDefined()
     const inactive = screen.getByRole('row', { name: /Adam Gray/ })
-    expect(within(inactive).getByText('Deactivated')).toBeDefined()
+    expect(within(inactive).getByText('Inactive')).toBeDefined()
   })
 
   it('says when there are no employees', async () => {
@@ -108,7 +108,7 @@ describe('employee deactivation', () => {
     await user.click(await screen.findByRole('button', { name: 'Deactivate Vera Smith' }))
     await user.click(screen.getByRole('button', { name: 'Deactivate employee' }))
 
-    expect(await screen.findByRole('cell', { name: 'Deactivated' })).toBeDefined()
+    expect(await screen.findByRole('cell', { name: 'Inactive' })).toBeDefined()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Deactivate Vera Smith' })).toBeNull()
     expect(api.requests.filter((r) => r.method === 'POST')).toHaveLength(1)

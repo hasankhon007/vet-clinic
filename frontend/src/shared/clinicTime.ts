@@ -32,6 +32,21 @@ export function formatDateTime(moment: string, timeZone: string): string {
   return `${Number(day)} ${monthNames[Number(month) - 1]} ${year}, ${hour}:${minute}`
 }
 
+/** The age on the clinic's current date of a pet born on a yyyy-MM-dd date, in whole years or, below one, months. */
+export function formatAge(dateOfBirth: string, timeZone: string, now = new Date()): string {
+  const [year, month, day] = dateOfBirth.split('-').map(Number)
+  const today = wallTime(now, timeZone)
+  const months =
+    (Number(today.year) - year) * 12 + Number(today.month) - month - (Number(today.day) < day ? 1 : 0)
+  const count = (number: number, unit: string) => `${number} ${unit}${number === 1 ? '' : 's'}`
+
+  if (months < 1) {
+    return 'Under 1 month'
+  }
+
+  return months < 12 ? count(months, 'month') : count(Math.floor(months / 12), 'year')
+}
+
 /** A moment from the API as the value of a datetime-local input. */
 export function toDateTimeInput(moment: string, timeZone: string): string {
   const { year, month, day, hour, minute } = wallTime(new Date(moment), timeZone)

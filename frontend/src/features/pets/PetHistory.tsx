@@ -1,10 +1,12 @@
-import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { formatDateTime } from '../../shared/clinicTime'
-import { Button } from '../../shared/ui/Button'
-import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { ErrorState } from '../../shared/ui/ErrorState'
+import { EmptyState } from '../../shared/ui/EmptyState'
 import { LoadingState } from '../../shared/ui/LoadingState'
-import { statusNames } from '../appointments/statusNames'
+import { Panel } from '../../shared/ui/Panel'
+import { linkClass } from '../../shared/ui/styles'
+import { Table, type Column } from '../../shared/ui/Table'
+import { StatusBadge } from '../appointments/StatusBadge'
 import { useClinicTimeZone } from '../auth/api'
 import { usePetHistory, type PetHistory as History } from './api'
 
@@ -23,10 +25,7 @@ export function PetHistory({ petId, appointmentsPath = '/appointments' }: PetHis
   }
 
   return history.error ? (
-    <div className="mt-8 flex flex-col items-start gap-2">
-      <ErrorMessage message={history.error.message} />
-      <Button onClick={() => void history.refetch()}>Try again</Button>
-    </div>
+    <ErrorState error={history.error} onRetry={() => void history.refetch()} />
   ) : (
     <LoadingState />
   )
@@ -35,93 +34,78 @@ export function PetHistory({ petId, appointmentsPath = '/appointments' }: PetHis
 function Sections({ history, appointmentsPath }: { history: History; appointmentsPath: string }) {
   const timeZone = useClinicTimeZone()
   const appointmentLink = (id: string, startTime: string) => (
-    <Link key="start" to={`${appointmentsPath}/${id}`} className="text-teal-700 underline">
+    <Link to={`${appointmentsPath}/${id}`} className={linkClass}>
       {formatDateTime(startTime, timeZone)}
     </Link>
   )
 
   return (
-    <>
+    <div className="mt-section flex flex-col gap-section">
       <Section
         id="pet-appointments"
         title="Appointments"
         empty="This pet has no appointments yet."
-        columns={['Start', 'Veterinarian', 'Status', 'Diagnosis']}
-        rows={history.appointments.map((appointment) => ({
-          key: appointment.id,
-          cells: [
-            appointmentLink(appointment.id, appointment.startTime),
-            appointment.veterinarianName,
-            statusNames[appointment.status],
-            <span key="diagnosis" className="whitespace-pre-wrap">{appointment.diagnosis}</span>,
-          ],
-        }))}
-      />
-      <Section
-        id="pet-weights"
-        title="Weight history"
-        empty="No weight has been recorded."
-        columns={['Appointment', 'Weight']}
-        rows={history.weights.map((weight) => ({
-          key: weight.appointmentId,
-          cells: [appointmentLink(weight.appointmentId, weight.startTime), `${weight.weight} kg`],
-        }))}
+        rows={history.appointments}
+        rowKey={(appointment) => appointment.id}
+        columns={[
+          { header: 'Start', cell: (appointment) => appointmentLink(appointment.id, appointment.startTime) },
+          { header: 'Veterinarian', cell: (appointment) => appointment.veterinarianName },
+          { header: 'Status', cell: (appointment) => <StatusBadge status={appointment.status} /> },
+          {
+            header: 'Diagnosis',
+            cell: (appointment) =>
+              appointment.diagnosis && <span className="whitespace-pre-wrap">{appointment.diagnosis}</span>,
+          },
+        ]}
       />
       <Section
         id="pet-vaccinations"
         title="Vaccinations"
         empty="No vaccinations have been recorded."
-        columns={['Appointment', 'Vaccination', 'Quantity']}
-        rows={history.vaccinations.map((vaccination) => ({
-          key: vaccination.lineItemId,
-          cells: [
-            appointmentLink(vaccination.appointmentId, vaccination.startTime),
-            vaccination.name,
-            vaccination.quantity,
-          ],
-        }))}
+        rows={history.vaccinations}
+        rowKey={(vaccination) => vaccination.lineItemId}
+        columns={[
+          { header: 'Appointment', cell: (item) => appointmentLink(item.appointmentId, item.startTime) },
+          { header: 'Vaccination', cell: (item) => item.name },
+          { header: 'Quantity', numeric: true, cell: (item) => item.quantity },
+        ]}
       />
-      <p className="mt-2 text-sm text-slate-600">Times are in {timeZone} time.</p>
-    </>
+      <Section
+        id="pet-weights"
+        title="Weight history"
+        empty="No weight has been recorded."
+        // The server sends the oldest first.
+        rows={history.weights.toReversed()}
+        rowKey={(weight) => weight.appointmentId}
+        columns={[
+          { header: 'Appointment', cell: (weight) => appointmentLink(weight.appointmentId, weight.startTime) },
+          { header: 'Weight', numeric: true, cell: (weight) => `${weight.weight} kg` },
+        ]}
+      />
+      <p className="text-small text-muted">Times are in {timeZone} time.</p>
+    </div>
   )
 }
 
-interface SectionProps {
+interface SectionProps<Row> {
   id: string
   title: string
   empty: string
-  columns: string[]
-  rows: { key: string; cells: ReactNode[] }[]
+  columns: Column<Row>[]
+  rows: Row[]
+  rowKey: (row: Row) => string
 }
 
-function Section({ id, title, empty, columns, rows }: SectionProps) {
+function Section<Row>({ id, title, empty, columns, rows, rowKey }: SectionProps<Row>) {
   return (
-    <section aria-labelledby={id} className="mt-8">
-      <h2 id={id} className="text-xl font-semibold">{title}</h2>
+    <Panel id={id} title={title}>
       {rows.length === 0 ? (
-        <p className="mt-4 text-slate-600">{empty}</p>
+        <EmptyState message={empty} />
       ) : (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left" aria-labelledby={id}>
-            <thead>
-              <tr className="border-b border-slate-300">
-                {columns.map((column) => (
-                  <th key={column} scope="col" className="py-2 pr-4">{column}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.key} className="border-b border-slate-200 align-top">
-                  {row.cells.map((cell, index) => (
-                    <td key={columns[index]} className="py-2 pr-4">{cell}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="mt-2 -mx-3">
+          <Table labelledBy={id} columns={columns} rows={rows} rowKey={rowKey} />
         </div>
       )}
-    </section>
+    </Panel>
   )
 }

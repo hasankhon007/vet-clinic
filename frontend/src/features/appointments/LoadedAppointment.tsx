@@ -25,7 +25,7 @@ export function LoadedAppointment({ children, notFound }: LoadedAppointmentProps
   }
 
   return appointment.error ? (
-    <ErrorState message={appointment.error.message} onRetry={() => void appointment.refetch()} />
+    <ErrorState error={appointment.error} onRetry={() => void appointment.refetch()} />
   ) : (
     <LoadingState />
   )

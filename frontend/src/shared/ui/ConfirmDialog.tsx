@@ -27,7 +27,11 @@ export function ConfirmDialog({ title, error, isPending, onSubmit, onClose, chil
   useLayoutEffect(() => {
     const dialog = dialogRef.current
     dialog?.showModal()
-    return () => dialog?.close()
+    return () => {
+      dialog?.close()
+      // The page can have grown meanwhile and pushed the control that has the focus off the screen.
+      requestAnimationFrame(() => document.activeElement?.scrollIntoView?.({ block: 'nearest' }))
+    }
   }, [])
 
   return (

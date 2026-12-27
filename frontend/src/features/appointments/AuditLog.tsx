@@ -32,9 +32,7 @@ export function AuditLog({ appointmentId }: { appointmentId: string }) {
     <Panel id="audit-log" title="Audit log">
       {entries.isPending && <LoadingState />}
       {entries.error && (
-        <div className="mt-3">
-          <ErrorState message={entries.error.message} onRetry={() => void entries.refetch()} />
-        </div>
+        <ErrorState error={entries.error} onRetry={() => void entries.refetch()} />
       )}
       {entries.data?.length === 0 && <EmptyState message="No changes are recorded." />}
       {entries.data && entries.data.length > 0 && (
@@ -49,7 +47,7 @@ export function AuditLog({ appointmentId }: { appointmentId: string }) {
               { header: 'Action', cell: (entry) => actionNames[entry.action] },
               { header: 'Old value', cell: (entry) => displayValue(entry.oldValue) },
               { header: 'New value', cell: (entry) => displayValue(entry.newValue) },
-              { header: 'Reason', cell: (entry) => <span className="whitespace-pre-wrap">{entry.reason}</span> },
+              { header: 'Reason', cell: (entry) => entry.reason && <span className="whitespace-pre-wrap">{entry.reason}</span> },
             ]}
           />
         </div>

@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { ApiError } from '../../shared/api/ApiError'
-import { Button } from '../../shared/ui/Button'
-import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { ErrorState } from '../../shared/ui/ErrorState'
 import { LoadingState } from '../../shared/ui/LoadingState'
 import { usePet, type Pet } from './api'
 
@@ -26,10 +25,7 @@ export function LoadedPet({ children, notFound }: LoadedPetProps) {
   }
 
   return pet.error ? (
-    <div className="mt-4 flex flex-col items-start gap-2">
-      <ErrorMessage message={pet.error.message} />
-      <Button onClick={() => void pet.refetch()}>Try again</Button>
-    </div>
+    <ErrorState error={pet.error} onRetry={() => void pet.refetch()} />
   ) : (
     <LoadingState />
   )

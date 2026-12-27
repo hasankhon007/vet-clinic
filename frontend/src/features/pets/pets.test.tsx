@@ -360,8 +360,8 @@ describe('pet card history', () => {
         ['5 Jan 2026, 09:00', 'Victor Vet', 'Closed', 'Otitis'],
       ])
       expect(await rowsOf('Weight history')).toEqual([
-        ['5 Jan 2026, 09:00', '4.25 kg'],
         ['11 Mar 2026, 00:30', '4.5 kg'],
+        ['5 Jan 2026, 09:00', '4.25 kg'],
       ])
       expect(await rowsOf('Vaccinations')).toEqual([['5 Jan 2026, 09:00', 'Rabies', '1']])
       const link = within(screen.getByRole('table', { name: 'Vaccinations' })).getByRole('link')

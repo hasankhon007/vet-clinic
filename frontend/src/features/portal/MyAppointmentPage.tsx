@@ -1,3 +1,4 @@
+import { PageHeader } from '../../shared/ui/PageHeader'
 import { AppointmentFacts } from '../appointments/AppointmentFacts'
 import { LineItems } from '../appointments/LineItems'
 import { LoadedAppointment } from '../appointments/LoadedAppointment'
@@ -14,14 +15,14 @@ export function MyAppointmentPage() {
   return (
     <LoadedAppointment notFound={<NotFoundPage />}>
       {(appointment) => (
-        <>
-          <h1 className="text-2xl font-semibold">Appointment of {appointment.petName}</h1>
+        <div className="flex flex-col gap-section">
+          <PageHeader title={`Appointment of ${appointment.petName}`} />
           <AppointmentFacts appointment={appointment} petPath={`/my/pets/${appointment.petId}`} />
           <MedicalRecord key={`medical-record-${appointment.id}`} appointment={appointment} />
           <LineItems key={`line-items-${appointment.id}`} appointment={appointment} showCodes={false} />
           <Prescriptions key={`prescriptions-${appointment.id}`} appointment={appointment} />
           <Payments key={`payments-${appointment.id}`} appointment={appointment} />
-        </>
+        </div>
       )}
     </LoadedAppointment>
   )

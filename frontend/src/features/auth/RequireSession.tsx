@@ -2,7 +2,7 @@ import { Navigate } from 'react-router'
 import { endSession } from '../../shared/api/session'
 import { useSession } from '../../shared/api/useSession'
 import { Button } from '../../shared/ui/Button'
-import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { ErrorState } from '../../shared/ui/ErrorState'
 import { LoadingState } from '../../shared/ui/LoadingState'
 import { AppLayout } from '../layout/AppLayout'
 import { useCurrentUser } from './api'
@@ -22,10 +22,11 @@ export function RequireSession() {
 
   if (currentUser.error) {
     return (
-      <main className="mx-auto flex max-w-sm flex-col items-start gap-4 px-4 py-16">
-        <ErrorMessage message={currentUser.error.message} />
-        <Button onClick={() => void currentUser.refetch()}>Try again</Button>
-        <Button onClick={endSession}>Sign out</Button>
+      <main className="mx-auto flex max-w-sm flex-col items-start gap-3 px-4 py-16">
+        <ErrorState error={currentUser.error} onRetry={() => void currentUser.refetch()} />
+        <Button variant="secondary" onClick={endSession}>
+          Sign out
+        </Button>
       </main>
     )
   }

@@ -1,3 +1,4 @@
+import { PageHeader } from '../../shared/ui/PageHeader'
 import { NotFoundPage } from '../layout/NotFoundPage'
 import { LoadedPet } from '../pets/LoadedPet'
 import { PetFacts } from '../pets/PetFacts'
@@ -8,7 +9,7 @@ export function MyPetPage() {
     <LoadedPet notFound={<NotFoundPage />}>
       {(pet) => (
         <>
-          <h1 className="text-2xl font-semibold">{pet.name}</h1>
+          <PageHeader title={pet.name} />
           <PetFacts pet={pet} />
           <PetHistory key={pet.id} petId={pet.id} appointmentsPath="/my/appointments" />
         </>

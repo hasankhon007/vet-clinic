@@ -14,6 +14,8 @@ export function buttonClass(variant: ButtonVariant): string {
   return `${base} ${variants[variant]}`
 }
 
+export const panelClass = 'rounded-panel border border-line bg-surface'
+
 export const linkClass = 'font-medium text-accent underline underline-offset-2 hover:text-accent-strong'
 
 export const dangerLinkClass = 'font-medium text-danger underline underline-offset-2 hover:text-danger-strong'

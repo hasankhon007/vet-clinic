@@ -3,6 +3,10 @@ import type { ReactNode } from 'react'
 export interface Column<Row> {
   header: string
   cell: (row: Row) => ReactNode
+  /** Numbers and prices line up on the right. */
+  numeric?: boolean
+  /** A column of buttons. Its header is for screen readers only. */
+  actions?: boolean
 }
 
 interface TableProps<Row> {
@@ -26,8 +30,8 @@ export function Table<Row>({ columns, rows, rowKey, caption, labelledBy, classNa
         <thead role="rowgroup">
           <tr role="row">
             {columns.map((column) => (
-              <th key={column.header} role="columnheader" scope="col">
-                {column.header}
+              <th key={column.header} role="columnheader" scope="col" className={column.numeric ? 'numeric' : undefined}>
+                {column.actions ? <span className="sr-only">{column.header}</span> : column.header}
               </th>
             ))}
           </tr>
@@ -36,7 +40,12 @@ export function Table<Row>({ columns, rows, rowKey, caption, labelledBy, classNa
           {rows.map((row) => (
             <tr key={rowKey(row)} role="row">
               {columns.map((column) => (
-                <td key={column.header} role="cell" data-label={column.header}>
+                <td
+                  key={column.header}
+                  role="cell"
+                  data-label={column.actions ? undefined : column.header}
+                  className={column.numeric ? 'numeric' : undefined}
+                >
                   {/* One element, so that the narrow layout keeps the content together. */}
                   <div className="min-w-0">{column.cell(row)}</div>
                 </td>

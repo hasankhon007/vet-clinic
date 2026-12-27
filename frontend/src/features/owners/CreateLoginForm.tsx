@@ -3,6 +3,7 @@ import { useState, type SubmitEvent } from 'react'
 import { ApiError } from '../../shared/api/ApiError'
 import { Button } from '../../shared/ui/Button'
 import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { panelClass } from '../../shared/ui/styles'
 import { TextField } from '../../shared/ui/TextField'
 import { createOwnerLogin, ownersKey } from './api'
 
@@ -27,8 +28,8 @@ export function CreateLoginForm({ ownerId }: { ownerId: string }) {
   }
 
   return (
-    <form noValidate onSubmit={submit} aria-label="Create login" className="mt-8 flex max-w-md flex-col gap-4">
-      <h2 className="text-xl font-semibold">Create login</h2>
+    <form noValidate onSubmit={submit} aria-label="Create login" className={`flex flex-col gap-4 p-panel ${panelClass}`}>
+      <h2 className="text-section font-semibold">Create login</h2>
       {create.error && !hasFieldErrors && <ErrorMessage message={create.error.message} />}
 
       <TextField
@@ -48,11 +49,9 @@ export function CreateLoginForm({ ownerId }: { ownerId: string }) {
         errors={fieldErrors.password}
       />
 
-      <div>
-        <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? 'Creating…' : 'Create login'}
-        </Button>
-      </div>
+      <Button type="submit" disabled={create.isPending}>
+        {create.isPending ? 'Creating…' : 'Create login'}
+      </Button>
     </form>
   )
 }

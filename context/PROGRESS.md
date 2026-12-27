@@ -636,3 +636,15 @@ What each increment really built, with its test results. `context/PLAN.md` holds
 - **Dependencies:** `lucide-react` for the icons of the navigation and buttons; `@fontsource-variable/inter` for a self-hosted variable font. Both were asked for with the redesign.
 - **Affects other pages:** they use the same fields, buttons and date format, but their own layout is left for step 2.
 - **Tests:** `npm --prefix frontend test`: 194 passed (before: 182). Lint and build succeeded.
+
+## UI redesign
+
+- **Date:** 2026-12-27
+- **Result:** completed (step 2 of 2)
+- **Built:** appearance and layout only, for the owner, pet, employee, service and medication pages, all create and edit forms, the pet owner pages, and the not-found, no-access, empty and error states. Theme and shared components of step 1; new shared ones are `FormCard`, `FieldGroup`, `Facts`, `Badge` and `ActiveBadge`. No backend, API or permission change and no new package.
+- **Visible changes beyond layout:** the badge says "Inactive" in place of "Deactivated"; the pet page shows the age, calculated in the browser from the date of birth and the clinic date; weight history is shown newest first, by reversing the order of the server; a 403 on loading is headed "No access".
+- **Tests:** `npm --prefix frontend test`: 200 passed (before: 194). `dotnet test backend/VetClinic.slnx`: Domain 287, Integration 649 passed. Frontend lint and build succeeded.
+- **Test changes:** `catalog.test.tsx` and `employees.test.tsx` expect "Inactive", the new badge text. `pets.test.tsx` expects the weights newest first. New `shared/clinicTime.test.ts` for the age.
+- **Checked in the browser:** headless Chrome with a temporary database, every page at 375, 1280 and 1440 px: no horizontal overflow and no script errors. The no-access and error states were produced by replacing the API response. Keyboard use and contrast were checked afterwards, see the next line.
+- **Accessibility check:** axe (installed outside the project) found no violations on the pages and open states of each role at 375 and 1440 px. A scripted keyboard walk found the focus lost after saving, confirming, searching, choosing a pet, changing page and following a link of the phone menu; fixed with `shared/useKeepFocus`, and `ConfirmDialog` scrolls the focused control back into view. Frontend tests after that: 203 passed, with three new ones in `useKeepFocus.test.tsx` and one more expectation in `App.test.tsx`; lint and build succeeded. No screen reader was tried.
+- **Not done:** the list of pets has no create button, because a pet is added on the page of its owner and a button on the list would need a new way to choose the owner.

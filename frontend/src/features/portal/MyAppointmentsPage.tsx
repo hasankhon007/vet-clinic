@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router'
-import { Button } from '../../shared/ui/Button'
-import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { ErrorState } from '../../shared/ui/ErrorState'
 import { LoadingState } from '../../shared/ui/LoadingState'
+import { PageHeader } from '../../shared/ui/PageHeader'
 import { useAppointments } from '../appointments/api'
 import { AppointmentResults } from '../appointments/AppointmentResults'
 
@@ -12,14 +12,9 @@ export function MyAppointmentsPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">My appointments</h1>
+      <PageHeader title="My appointments" description="Your visits to the clinic. Choose a date to see the details." />
       {appointments.isPending && <LoadingState />}
-      {appointments.error && (
-        <div className="mt-4 flex flex-col items-start gap-2">
-          <ErrorMessage message={appointments.error.message} />
-          <Button onClick={() => void appointments.refetch()}>Try again</Button>
-        </div>
-      )}
+      {appointments.error && <ErrorState error={appointments.error} onRetry={() => void appointments.refetch()} />}
       {appointments.data && (
         <AppointmentResults
           list={appointments.data}

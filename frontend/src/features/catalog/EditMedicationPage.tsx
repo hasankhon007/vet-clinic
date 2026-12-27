@@ -1,7 +1,7 @@
 import { useParams } from 'react-router'
-import { Button } from '../../shared/ui/Button'
-import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { ErrorState } from '../../shared/ui/ErrorState'
 import { LoadingState } from '../../shared/ui/LoadingState'
+import { PageHeader } from '../../shared/ui/PageHeader'
 import { useMedication } from './api'
 import { MedicationForm } from './MedicationForm'
 
@@ -11,14 +11,11 @@ export function EditMedicationPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Edit medication</h1>
+      <PageHeader title="Edit medication" />
       {medication.data ? (
         <MedicationForm key={medication.data.id} medication={medication.data} />
       ) : medication.error ? (
-        <div className="mt-4 flex flex-col items-start gap-2">
-          <ErrorMessage message={medication.error.message} />
-          <Button onClick={() => void medication.refetch()}>Try again</Button>
-        </div>
+        <ErrorState error={medication.error} onRetry={() => void medication.refetch()} />
       ) : (
         <LoadingState />
       )}

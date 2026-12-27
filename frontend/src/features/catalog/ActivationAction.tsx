@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Button } from '../../shared/ui/Button'
 import { ErrorMessage } from '../../shared/ui/ErrorMessage'
 
 interface ActivationActionProps {
@@ -10,8 +11,6 @@ interface ActivationActionProps {
   /** The list that shows the item. */
   queryKey: readonly string[]
 }
-
-const actionClass = 'text-teal-700 underline disabled:opacity-50'
 
 /** Deactivates an item after a confirmation, or activates it again. */
 export function ActivationAction({ name, isActive, setActive, queryKey }: ActivationActionProps) {
@@ -25,49 +24,32 @@ export function ActivationAction({ name, isActive, setActive, queryKey }: Activa
   })
 
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div data-focus-scope className="flex flex-col items-start gap-1">
       {change.error && <ErrorMessage message={change.error.message} />}
       {!isActive ? (
-        <button
-          type="button"
+        <Button
+          variant="secondary"
           aria-label={`Activate ${name}`}
-          className={actionClass}
           disabled={change.isPending}
           onClick={() => change.mutate(true)}
         >
           Activate
-        </button>
+        </Button>
       ) : confirming ? (
-        <div role="group" aria-label={`Deactivate ${name}?`} className="flex flex-wrap gap-x-4">
-          <span>Deactivate?</span>
+        <div role="group" aria-label={`Deactivate ${name}?`} className="flex flex-wrap items-center gap-2">
+          <span className="font-medium">Deactivate?</span>
           {/* Focused, because the button that was pressed is gone. */}
-          <button
-            type="button"
-            autoFocus
-            className={actionClass}
-            disabled={change.isPending}
-            onClick={() => change.mutate(false)}
-          >
+          <Button variant="danger" autoFocus disabled={change.isPending} onClick={() => change.mutate(false)}>
             Yes, deactivate
-          </button>
-          <button
-            type="button"
-            className={actionClass}
-            disabled={change.isPending}
-            onClick={() => setConfirming(false)}
-          >
+          </Button>
+          <Button variant="secondary" disabled={change.isPending} onClick={() => setConfirming(false)}>
             Cancel
-          </button>
+          </Button>
         </div>
       ) : (
-        <button
-          type="button"
-          aria-label={`Deactivate ${name}`}
-          className={actionClass}
-          onClick={() => setConfirming(true)}
-        >
+        <Button variant="danger" aria-label={`Deactivate ${name}`} onClick={() => setConfirming(true)}>
           Deactivate
-        </button>
+        </Button>
       )}
     </div>
   )

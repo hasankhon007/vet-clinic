@@ -1,7 +1,12 @@
+import { Pencil, Plus } from 'lucide-react'
 import { Link } from 'react-router'
-import { Button } from '../../shared/ui/Button'
-import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { ActiveBadge } from '../../shared/ui/ActiveBadge'
+import { EmptyState } from '../../shared/ui/EmptyState'
+import { ErrorState } from '../../shared/ui/ErrorState'
 import { LoadingState } from '../../shared/ui/LoadingState'
+import { PageHeader } from '../../shared/ui/PageHeader'
+import { buttonClass, panelClass } from '../../shared/ui/styles'
+import { Table } from '../../shared/ui/Table'
 import { roleNames } from '../layout/roleNames'
 import { useEmployees } from './api'
 import { DeactivateAction } from './DeactivateAction'
@@ -11,60 +16,57 @@ export function EmployeeListPage() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Employees</h1>
-        <Link to="/employees/new" className="text-teal-700 underline">
-          New employee
-        </Link>
-      </div>
+      <PageHeader
+        title="Employees"
+        actions={
+          <Link to="/employees/new" className={buttonClass('primary')}>
+            <Plus aria-hidden="true" className="size-4" />
+            New employee
+          </Link>
+        }
+      />
 
       {employees.isPending && <LoadingState />}
-      {employees.error && (
-        <div className="mt-4 flex flex-col items-start gap-2">
-          <ErrorMessage message={employees.error.message} />
-          <Button onClick={() => void employees.refetch()}>Try again</Button>
+      {employees.error && <ErrorState error={employees.error} onRetry={() => void employees.refetch()} />}
+      {employees.data?.length === 0 && (
+        <div className={`mt-4 px-panel ${panelClass}`}>
+          <EmptyState message="There are no employees yet." />
         </div>
       )}
-      {employees.data?.length === 0 && <p className="mt-4 text-slate-600">There are no employees yet.</p>}
       {employees.data && employees.data.length > 0 && (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="border-b border-slate-300">
-                <th scope="col" className="py-2 pr-4">Name</th>
-                <th scope="col" className="py-2 pr-4">Role</th>
-                <th scope="col" className="py-2 pr-4">Specialization</th>
-                <th scope="col" className="py-2 pr-4">Email</th>
-                <th scope="col" className="py-2 pr-4">Status</th>
-                <th scope="col" className="py-2">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {employees.data.map((employee) => (
-                <tr key={employee.id} className="border-b border-slate-200">
-                  <td className="py-2 pr-4">{employee.fullName}</td>
-                  <td className="py-2 pr-4">{roleNames[employee.role]}</td>
-                  <td className="py-2 pr-4">{employee.specialization}</td>
-                  <td className="py-2 pr-4">{employee.email}</td>
-                  <td className="py-2 pr-4">{employee.isActive ? 'Active' : 'Deactivated'}</td>
-                  <td className="py-2">
-                    <div className="flex flex-wrap gap-x-4">
-                      <Link
-                        to={`/employees/${employee.id}`}
-                        aria-label={`Edit ${employee.fullName}`}
-                        className="text-teal-700 underline"
-                      >
-                        Edit
-                      </Link>
-                      {employee.isActive && <DeactivateAction id={employee.id} name={employee.fullName} />}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className={`mt-4 ${panelClass}`}>
+          <Table
+            className="compact-table"
+            rows={employees.data}
+            rowKey={(employee) => employee.id}
+            columns={[
+              { header: 'Name', cell: (employee) => <span className="font-medium">{employee.fullName}</span> },
+              { header: 'Role', cell: (employee) => roleNames[employee.role] },
+              { header: 'Specialization', cell: (employee) => employee.specialization },
+              { header: 'Email', cell: (employee) => employee.email },
+              { header: 'Status', cell: (employee) => <ActiveBadge isActive={employee.isActive} /> },
+              {
+                header: 'Edit',
+                actions: true,
+                cell: (employee) => (
+                  <Link
+                    to={`/employees/${employee.id}`}
+                    aria-label={`Edit ${employee.fullName}`}
+                    className={buttonClass('secondary')}
+                  >
+                    <Pencil aria-hidden="true" className="size-4" />
+                    Edit
+                  </Link>
+                ),
+              },
+              {
+                header: 'Deactivation',
+                actions: true,
+                cell: (employee) =>
+                  employee.isActive && <DeactivateAction id={employee.id} name={employee.fullName} />,
+              },
+            ]}
+          />
         </div>
       )}
     </>

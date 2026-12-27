@@ -1,3 +1,4 @@
+import { Badge } from '../../shared/ui/Badge'
 import type { AppointmentStatus } from './api'
 import { statusNames } from './statusNames'
 
@@ -13,9 +14,5 @@ const colors: Record<AppointmentStatus, string> = {
 }
 
 export function StatusBadge({ status }: { status: AppointmentStatus }) {
-  return (
-    <span className={`inline-block rounded-full px-2.5 text-small font-semibold whitespace-nowrap ${colors[status]}`}>
-      {statusNames[status]}
-    </span>
-  )
+  return <Badge className={colors[status]}>{statusNames[status]}</Badge>
 }

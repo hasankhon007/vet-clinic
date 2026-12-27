@@ -25,7 +25,7 @@ export function LineItemForm({ appointmentId }: { appointmentId: string }) {
   if (!services.data || !medications.data) {
     return loadError ? (
       <ErrorState
-        message={loadError.message}
+        error={loadError}
         onRetry={() => {
           void services.refetch()
           void medications.refetch()

@@ -78,7 +78,13 @@ export function AppLayout({ user }: { user: CurrentUser }) {
                     <li key={page.path}>
                       <NavLink
                         to={page.path}
-                        onClick={() => setMenuOpen(false)}
+                        onClick={() => {
+                          // The link is hidden with the menu, so the focus goes back to the button that opened it.
+                          if (menuOpen) {
+                            menuButton.current?.focus()
+                          }
+                          setMenuOpen(false)
+                        }}
                         className="flex min-h-10 items-center gap-3 rounded-control px-3 text-muted hover:bg-canvas hover:text-ink aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent-strong"
                       >
                         <Icon aria-hidden="true" className="size-5 shrink-0" />

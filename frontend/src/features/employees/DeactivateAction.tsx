@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Button } from '../../shared/ui/Button'
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
 import { deactivateEmployee, employeesKey } from './api'
 
@@ -32,19 +33,19 @@ export function DeactivateAction({ id, name }: DeactivateActionProps) {
 
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant="danger"
         aria-label={`Deactivate ${name}`}
-        className="text-teal-700 underline"
         onClick={() => {
           deactivate.reset()
           setConfirming(true)
         }}
       >
         Deactivate
-      </button>
+      </Button>
       {confirming && (
         <ConfirmDialog
+          variant="danger"
           title="Deactivate employee"
           error={deactivate.error}
           isPending={deactivate.isPending}

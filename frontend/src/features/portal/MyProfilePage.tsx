@@ -1,6 +1,9 @@
-import { Button } from '../../shared/ui/Button'
-import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { EmptyState } from '../../shared/ui/EmptyState'
+import { ErrorState } from '../../shared/ui/ErrorState'
+import { Fact, Facts } from '../../shared/ui/Facts'
 import { LoadingState } from '../../shared/ui/LoadingState'
+import { PageHeader } from '../../shared/ui/PageHeader'
+import { panelClass } from '../../shared/ui/styles'
 import { useOwnerSearch } from '../owners/api'
 
 /** The owner record of the signed-in pet owner. The server lists that record alone. */
@@ -10,26 +13,23 @@ export function MyProfilePage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">My profile</h1>
+      <PageHeader title="My profile" description="The details the clinic has for you. Ask the clinic to change them." />
       {owners.isPending && <LoadingState />}
-      {owners.error && (
-        <div className="mt-4 flex flex-col items-start gap-2">
-          <ErrorMessage message={owners.error.message} />
-          <Button onClick={() => void owners.refetch()}>Try again</Button>
+      {owners.error && <ErrorState error={owners.error} onRetry={() => void owners.refetch()} />}
+      {owners.data && !owner && (
+        <div className={`mt-4 max-w-2xl px-panel ${panelClass}`}>
+          <EmptyState message="There is no profile for this account." />
         </div>
       )}
-      {owners.data && !owner && <p className="mt-4 text-slate-600">There is no profile for this account.</p>}
       {owner && (
-        <dl className="mt-4 grid max-w-md grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-          <dt className="text-slate-600">Full name</dt>
-          <dd>{owner.fullName}</dd>
-          <dt className="text-slate-600">Phone</dt>
-          <dd>{owner.phone}</dd>
-          <dt className="text-slate-600">Email</dt>
-          <dd>{owner.email ?? 'None'}</dd>
-          <dt className="text-slate-600">Login</dt>
-          <dd>{owner.loginEmail}</dd>
-        </dl>
+        <div className={`mt-4 max-w-2xl p-panel ${panelClass}`}>
+          <Facts className="sm:grid-cols-2">
+            <Fact label="Full name">{owner.fullName}</Fact>
+            <Fact label="Phone">{owner.phone}</Fact>
+            <Fact label="Email">{owner.email ?? 'None'}</Fact>
+            <Fact label="Login">{owner.loginEmail}</Fact>
+          </Facts>
+        </div>
       )}
     </>
   )

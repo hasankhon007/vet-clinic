@@ -35,6 +35,7 @@ import { MyPetPage } from './features/portal/MyPetPage'
 import { MyPetsPage } from './features/portal/MyPetsPage'
 import { MyProfilePage } from './features/portal/MyProfilePage'
 import { getToken, subscribeToSession } from './shared/api/session'
+import { useKeepFocus } from './shared/useKeepFocus'
 
 // The pages of the navigation, by their path.
 const pageElements: Record<string, ReactNode> = {
@@ -52,6 +53,7 @@ const pageElements: Record<string, ReactNode> = {
 
 export default function App() {
   const queryClient = useQueryClient()
+  useKeepFocus()
 
   // Data loaded for one user must not be shown to the next one.
   useEffect(

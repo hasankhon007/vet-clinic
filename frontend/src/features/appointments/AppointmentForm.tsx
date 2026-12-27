@@ -1,14 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type SubmitEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api/ApiError'
 import { fromDateTimeInput, toDateTimeInput } from '../../shared/clinicTime'
-import { Button } from '../../shared/ui/Button'
-import { ErrorMessage } from '../../shared/ui/ErrorMessage'
 import { ErrorState } from '../../shared/ui/ErrorState'
+import { FieldGroup } from '../../shared/ui/FieldGroup'
+import { FormCard } from '../../shared/ui/FormCard'
 import { LoadingState } from '../../shared/ui/LoadingState'
 import { SelectField } from '../../shared/ui/SelectField'
-import { buttonClass } from '../../shared/ui/styles'
 import { TextAreaField } from '../../shared/ui/TextAreaField'
 import { TextField } from '../../shared/ui/TextField'
 import { useClinicTimeZone } from '../auth/api'
@@ -32,7 +31,7 @@ export function AppointmentForm({ appointment }: { appointment?: Appointment }) 
   }
 
   return veterinarians.error ? (
-    <ErrorState message={veterinarians.error.message} onRetry={() => void veterinarians.refetch()} />
+    <ErrorState error={veterinarians.error} onRetry={() => void veterinarians.refetch()} />
   ) : (
     <LoadingState />
   )
@@ -73,67 +72,56 @@ function Fields({ appointment, veterinarians }: { appointment?: Appointment; vet
   })
 
   const fieldErrors = save.error instanceof ApiError ? save.error.fieldErrors : {}
-  const hasFieldErrors = Object.keys(fieldErrors).length > 0
-
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    save.mutate()
-  }
-
   return (
-    // noValidate: the server validates, and its messages are shown next to the fields.
-    <form noValidate onSubmit={submit} className="mt-4 flex max-w-2xl flex-col gap-4 rounded-panel border border-line bg-surface p-panel">
-      {save.error && !hasFieldErrors && <ErrorMessage message={save.error.message} />}
-
+    <FormCard
+      onSubmit={() => save.mutate()}
+      error={save.error}
+      isPending={save.isPending}
+      submitLabel={appointment ? 'Save' : 'Book'}
+      cancelTo={appointment ? `/appointments/${appointment.id}` : '/appointments'}
+    >
       {!appointment && <PetPicker petId={petId} onChange={setPetId} errors={fieldErrors.petId} />}
-      <div className="grid items-start gap-4 sm:grid-cols-2">
+      <FieldGroup title="Visit">
         <div className="sm:col-span-2">
-      <SelectField
-        label="Veterinarian"
-        value={chosenVeterinarian}
-        onChange={(event) => setVeterinarianId(event.target.value)}
-        errors={fieldErrors.veterinarianId}
-      >
-        <option value="">Choose…</option>
-        {veterinarians.map((veterinarian) => (
-          <option key={veterinarian.id} value={veterinarian.id}>
-            {veterinarian.fullName}
-          </option>
-        ))}
-      </SelectField>
+          <SelectField
+            label="Veterinarian"
+            value={chosenVeterinarian}
+            onChange={(event) => setVeterinarianId(event.target.value)}
+            errors={fieldErrors.veterinarianId}
+          >
+            <option value="">Choose…</option>
+            {veterinarians.map((veterinarian) => (
+              <option key={veterinarian.id} value={veterinarian.id}>
+                {veterinarian.fullName}
+              </option>
+            ))}
+          </SelectField>
         </div>
-      <TextField
-        label={`Start (${timeZone} time)`}
-        type="datetime-local"
-        value={start}
-        onChange={(event) => setStart(event.target.value)}
-        errors={fieldErrors.startTime}
-      />
-      <TextField
-        label="Duration in minutes"
-        type="number"
-        min={1}
-        value={duration}
-        onChange={(event) => setDuration(event.target.value)}
-        errors={fieldErrors.durationMinutes}
-      />
-      </div>
-      <TextAreaField
-        label="Complaint"
-        value={complaint}
-        onChange={(event) => setComplaint(event.target.value)}
-        errors={fieldErrors.complaint}
-      />
-
-      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-        <Button type="submit" disabled={save.isPending}>
-          {save.isPending ? 'Saving…' : appointment ? 'Save' : 'Book'}
-        </Button>
-        <Link to={appointment ? `/appointments/${appointment.id}` : '/appointments'} className={buttonClass('secondary')}>
-          Cancel
-        </Link>
-      </div>
-    </form>
+        <TextField
+          label={`Start (${timeZone} time)`}
+          type="datetime-local"
+          value={start}
+          onChange={(event) => setStart(event.target.value)}
+          errors={fieldErrors.startTime}
+        />
+        <TextField
+          label="Duration in minutes"
+          type="number"
+          min={1}
+          value={duration}
+          onChange={(event) => setDuration(event.target.value)}
+          errors={fieldErrors.durationMinutes}
+        />
+        <div className="sm:col-span-2">
+          <TextAreaField
+            label="Complaint"
+            value={complaint}
+            onChange={(event) => setComplaint(event.target.value)}
+            errors={fieldErrors.complaint}
+          />
+        </div>
+      </FieldGroup>
+    </FormCard>
   )
 }
 

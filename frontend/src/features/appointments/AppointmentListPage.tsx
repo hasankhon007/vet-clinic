@@ -69,7 +69,7 @@ export function AppointmentListPage() {
         }
       />
 
-      <div role="group" aria-label="Filters" className="mt-4 rounded-panel border border-line bg-surface p-4">
+      <div role="group" aria-label="Filters" data-focus-scope className="mt-4 rounded-panel border border-line bg-surface p-4">
         <div className="grid grid-cols-2 items-start gap-3 lg:grid-cols-4">
           <div className="col-span-2 sm:col-span-1">
             <SelectField
@@ -140,9 +140,7 @@ export function AppointmentListPage() {
 
       {appointments.isPending && <LoadingState />}
       {appointments.error && (
-        <div className="mt-4">
-          <ErrorState message={appointments.error.message} onRetry={() => void appointments.refetch()} />
-        </div>
+        <ErrorState error={appointments.error} onRetry={() => void appointments.refetch()} />
       )}
       {appointments.data && (
         <AppointmentResults

@@ -146,6 +146,7 @@ describe('protected routes', () => {
     await user.click(menu)
     await user.click(screen.getByRole('link', { name: 'Owners' }))
     expect(expanded()).toBe('false')
+    expect(document.activeElement).toBe(menu)
   })
 
   it('a navigation link opens its page', async () => {

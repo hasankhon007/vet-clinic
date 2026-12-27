@@ -89,7 +89,7 @@ export function StatusActions({ appointment, hasUnsavedRecord, onRecordClosed }:
 
   return (
     <Panel id="status-actions" title="Change status">
-      <div className="mt-3 flex flex-col gap-3">
+      <div data-focus-scope className="mt-3 flex flex-col gap-3">
       {change.error && !askingFor && <ErrorMessage message={change.error.message} />}
       <div className="flex flex-col gap-2">
         {appointment.availableTransitions.map((transition) => (

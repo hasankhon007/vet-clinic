@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type SubmitEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api/ApiError'
-import { Button } from '../../shared/ui/Button'
-import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { FieldGroup } from '../../shared/ui/FieldGroup'
+import { FormCard } from '../../shared/ui/FormCard'
 import { TextField } from '../../shared/ui/TextField'
 import { createOwner, ownersKey, updateOwner, type Owner } from './api'
 
@@ -27,48 +27,34 @@ export function OwnerForm({ owner }: { owner?: Owner }) {
   })
 
   const fieldErrors = save.error instanceof ApiError ? save.error.fieldErrors : {}
-  const hasFieldErrors = Object.keys(fieldErrors).length > 0
-
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    save.mutate()
-  }
 
   return (
-    // noValidate: the server validates, and its messages are shown next to the fields.
-    <form noValidate onSubmit={submit} className="mt-4 flex max-w-md flex-col gap-4">
-      {save.error && !hasFieldErrors && <ErrorMessage message={save.error.message} />}
-
-      <TextField
-        label="Full name"
-        value={fullName}
-        onChange={(event) => setFullName(event.target.value)}
-        errors={fieldErrors.fullName}
-      />
-      <TextField
-        label="Phone (with + and country code)"
-        type="tel"
-        value={phone}
-        onChange={(event) => setPhone(event.target.value)}
-        errors={fieldErrors.phone}
-      />
-      <TextField
-        label="Email (optional)"
-        type="email"
-        autoComplete="off"
-        value={email}
-        onChange={(event) => setEmail(event.target.value)}
-        errors={fieldErrors.email}
-      />
-
-      <div className="flex items-center gap-4">
-        <Button type="submit" disabled={save.isPending}>
-          {save.isPending ? 'Saving…' : 'Save'}
-        </Button>
-        <Link to={owner ? `/owners/${owner.id}` : '/owners'} className="text-teal-700 underline">
-          Cancel
-        </Link>
-      </div>
-    </form>
+    <FormCard onSubmit={() => save.mutate()} error={save.error} isPending={save.isPending} cancelTo={owner ? `/owners/${owner.id}` : '/owners'}>
+      <FieldGroup title="Contact details">
+        <div className="sm:col-span-2">
+        <TextField
+          label="Full name"
+          value={fullName}
+          onChange={(event) => setFullName(event.target.value)}
+          errors={fieldErrors.fullName}
+        />
+        </div>
+        <TextField
+          label="Phone (with + and country code)"
+          type="tel"
+          value={phone}
+          onChange={(event) => setPhone(event.target.value)}
+          errors={fieldErrors.phone}
+        />
+        <TextField
+          label="Email (optional)"
+          type="email"
+          autoComplete="off"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          errors={fieldErrors.email}
+        />
+      </FieldGroup>
+    </FormCard>
   )
 }

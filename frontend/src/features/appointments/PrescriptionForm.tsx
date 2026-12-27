@@ -25,7 +25,7 @@ export function PrescriptionForm({ appointmentId }: { appointmentId: string }) {
 
   if (!medications.data) {
     return medications.error ? (
-      <ErrorState message={medications.error.message} onRetry={() => void medications.refetch()} />
+      <ErrorState error={medications.error} onRetry={() => void medications.refetch()} />
     ) : (
       <LoadingState />
     )

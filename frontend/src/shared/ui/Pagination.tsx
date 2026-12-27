@@ -17,7 +17,7 @@ export function Pagination({ page, pageSize, totalCount, onPage }: PaginationPro
   }
 
   return (
-    <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-4">
+    <nav aria-label="Pages" data-focus-scope className="flex flex-wrap items-center justify-between gap-4">
       <span className="text-small text-muted">
         Page {page} of {pageCount}, {totalCount} in total
       </span>

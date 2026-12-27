@@ -1,7 +1,10 @@
+import { Plus } from 'lucide-react'
 import { Link } from 'react-router'
-import { Button } from '../../shared/ui/Button'
-import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { EmptyState } from '../../shared/ui/EmptyState'
+import { ErrorState } from '../../shared/ui/ErrorState'
 import { LoadingState } from '../../shared/ui/LoadingState'
+import { Panel } from '../../shared/ui/Panel'
+import { buttonClass } from '../../shared/ui/styles'
 import { useCurrentUser } from '../auth/api'
 import { useOwnerPets } from './api'
 import { PetTable } from './PetTable'
@@ -12,25 +15,26 @@ export function OwnerPets({ ownerId }: { ownerId: string }) {
   const { data: user } = useCurrentUser()
 
   return (
-    <section aria-labelledby="owner-pets" className="mt-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 id="owner-pets" className="text-xl font-semibold">Pets</h2>
-        {user?.role === 'Administrator' && (
-          <Link to={`/owners/${ownerId}/pets/new`} className="text-teal-700 underline">
+    <Panel
+      id="owner-pets"
+      title="Pets"
+      actions={
+        user?.role === 'Administrator' && (
+          <Link to={`/owners/${ownerId}/pets/new`} className={buttonClass('primary')}>
+            <Plus aria-hidden="true" className="size-4" />
             Add pet
           </Link>
-        )}
-      </div>
-
+        )
+      }
+    >
       {pets.isPending && <LoadingState />}
-      {pets.error && (
-        <div className="mt-4 flex flex-col items-start gap-2">
-          <ErrorMessage message={pets.error.message} />
-          <Button onClick={() => void pets.refetch()}>Try again</Button>
+      {pets.error && <ErrorState error={pets.error} onRetry={() => void pets.refetch()} />}
+      {pets.data?.length === 0 && <EmptyState message="This owner has no pets yet." />}
+      {pets.data && pets.data.length > 0 && (
+        <div className="mt-2 -mx-3">
+          <PetTable pets={pets.data} labelledBy="owner-pets" />
         </div>
       )}
-      {pets.data?.length === 0 && <p className="mt-4 text-slate-600">This owner has no pets yet.</p>}
-      {pets.data && pets.data.length > 0 && <PetTable pets={pets.data} />}
-    </section>
+    </Panel>
   )
 }
