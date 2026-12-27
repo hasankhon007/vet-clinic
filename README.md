@@ -50,6 +50,8 @@ set -a; source .env; set +a
 
 The database keeps the password it was first created with. To change it, remove the data with `docker compose down -v`.
 
+All clones on one machine share one database volume, `vet-clinic_db-data`, whatever their folders are called, because `compose.yaml` sets the project name. A second clone with another password cannot connect, and `docker compose down -v` in it removes the data of the first. To give a clone its own database, add a line such as `COMPOSE_PROJECT_NAME=vet-clinic-two` to its `.env` before the first `docker compose up`. All clones use port 5432, so only one database runs at a time.
+
 ## Run
 
 ```bash
@@ -141,11 +143,31 @@ dotnet ef migrations add <Name> \
   --output-dir Persistence/Migrations
 ```
 
+## Known limitations
+
+1. A vaccination on a pet card follows the current category of its service, so changing the category changes past cards.
+2. Line items keep their name and price, but show the current service code or SKU.
+3. A quantity typed into an existing line item and not saved is lost on a status change, without a warning.
+4. Deleted pets cannot be chosen in the pet filter of the appointments table, and deleted records cannot be searched.
+5. The login email of a deleted owner stays in use.
+6. Employees cannot be reactivated or change role or email, passwords cannot be changed or reset, and a pet cannot move to another owner.
+7. Rescheduling, medical field edits and prescription changes are not audited.
+8. No database trigger protects payments against changes, only audit entries.
+9. There is no limit on sign-in attempts and no HTTPS redirect. A token lasts 8 hours, and a new tab asks for sign-in again.
+10. The lists of owners, pets, employees and the price list are not paginated. My payments sends one request for each appointment.
+11. Migrations and seed data run only in Development. There is no CI.
+12. Some messages of the server use status names such as `CheckedIn`, while the pages show "Checked in".
+
 ## AI workflow
 
 | Artifact | Purpose |
 |----------|---------|
 | `TASK.md` | Requirements, the source of truth |
+| `.claude/CLAUDE.md` | Project instructions: structure, commands and working rules |
+| `.claude/rules/` | Conventions for backend code, tests, UI and configuration |
+| `.claude/agents/implementation.md` | Agent that implements one increment |
+| `.claude/commands/implement-increment.md` | `/implement-increment <number>`: launches the implementation agent |
+| `context/PROGRESS.md` | What each increment built, and the final verification |
 | `.claude/agents/planner.md` | Agent that creates or revises the plan |
 | `.claude/skills/create-plan` | `/create-plan`: checks `TASK.md`, then launches the planner |
 | `.claude/skills/review-plan` | `/review-plan`: compares the plan with `TASK.md` and gives a verdict |

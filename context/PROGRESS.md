@@ -166,7 +166,7 @@ What each increment really built, with its test results. `context/PLAN.md` holds
 - **Decisions and deviations:**
   - Only the chip number is optional, as in `TASK.md` section 3; breed, date of birth and coloring are required. Name, breed and coloring allow up to 200 characters.
   - `TASK.md` does not list the values of sex. They are Male, Female and Unknown.
-  - The date of birth is not checked against today, so a future date is accepted. No requirement asks for the check, and the clinic time zone that would define "today" arrives in increment 10.
+  - In this increment the date of birth was not checked against today. Increment 10 added the check (BR-21): a date later than today in the clinic time zone is refused.
   - A chip number is stored without spaces and dashes and in upper case, at most 32 characters, with no required format. Search matches the whole stored value (A8).
   - A missing or unknown owner on create returns 400 on `ownerId`.
   - The pet list is not paginated, as neither `TASK.md` nor the plan asks for it.
@@ -212,11 +212,11 @@ What each increment really built, with its test results. `context/PLAN.md` holds
 - **Criteria:** the tests are in `AppointmentStateMachineTests`.
   - Success of each edge: `Listed_edge_is_allowed_for_its_actor_when_its_guards_are_met` (13 cases).
   - Guards: `Edge_is_forbidden_for_every_other_actor` (13 edges, three other actors each), `Missing_or_blank_reason_is_refused` (T6, T8, T9, R1 to R4), `T3_without_a_diagnosis_or_a_line_item_fails_its_guard`, `T4_with_a_balance_other_than_zero_fails_its_guard`, `R2_with_a_line_item_or_a_prescription_fails_its_guard`.
-  - All pairs: `Only_the_listed_pairs_are_accepted` passes for 64 pairs, not the 49 of the plan (see below): 13 are accepted and 51 are not listed, including all 16 out of `Closed` and `Cancelled`.
+  - All pairs: `Only_the_listed_pairs_are_accepted` passes for 64 pairs: 13 are accepted and 51 are not listed, including all 16 out of `Closed` and `Cancelled`.
   - References: `VetClinic.Domain.csproj` has no package, project or framework reference, and `DomainDependencyTests` passes.
 - **Manual checks:** none
 - **Decisions and deviations:**
-  - The plan says seven statuses, 49 pairs and 36 unlisted ones. `TASK.md` section 5 has eight statuses, so there are 64 pairs and 51 unlisted ones. `TASK.md` was followed. The criterion was ticked for all pairs; its text in the plan is unchanged and needs a correction.
+  - The plan said seven statuses, 49 pairs and 36 unlisted ones. `TASK.md` section 5 has eight statuses, so there are 64 pairs and 51 unlisted ones. `TASK.md` was followed, and the plan was corrected on 2026-12-25.
   - `GetAvailable` does not apply the data guards. A user is offered T3 without a diagnosis, for example, and learns from the refusal what is missing, as increment 12 shows guard failures from problem details.
   - When a data guard fails, the result lists every failure, not only the first.
   - Any balance other than zero fails T4, also a negative one.
@@ -316,7 +316,7 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - Appointments booked before this increment have no `Booked` entry.
 - **For later increments:**
   - Record a change with `IAuditLog.Add` before the save of the change; both are stored together. Add values to `AuditAction` for line items (15) and payments (17). Old and new values are free text without a length limit.
-  - Until increment 17 the balance in `AppointmentStore.GetTransitionFactsAsync` is always zero, so T4 always passes its guard. Increments 15, 16 and 17 extend that method.
+  - Increments 15, 16 and 17 extend `AppointmentStore.GetTransitionFactsAsync`. Until increment 17 its balance was always zero; since then T4 uses the real balance.
   - Increment 12: `availableTransitions` does not apply the data guards. The `detail` of a 409 says what is missing; a missing reason is a field error on `reason`. The `Appointment` type in the frontend does not have the new field yet.
   - Rows in `AuditEntries` cannot be deleted, also not by a test or a seeder, and they keep their appointment and user from being deleted.
 
@@ -605,7 +605,7 @@ What each increment really built, with its test results. `context/PLAN.md` holds
 - **Criteria:**
   - No edit controls and not-found page: `features/portal/portal.test.tsx`, among them `the appointment page shows the record, prescriptions and payments without any control` and `%s, which answers 404, shows the not-found page`.
   - Seeded pet owner in the UI: headless Chrome against the API and the Vite server with a new database. Signed in as `owner@vetclinic.local`: My pets listed `Seeded Dog` only; its page, its appointment, My appointments, My payments and My profile showed the seeded data without form fields or edit actions; `/my/pets/<Seeded Cat>` and `/pets/<Seeded Cat>` showed Page not found; no script errors.
-  - Clean checkout: the files of `git ls-files -co --exclude-standard` copied to a temporary folder (working tree, not a clone of a commit), `.env` created from `.env.example` and exported, then backend build and tests (287 and 649), `npm ci`, frontend build, lint and tests (182) all passed, and database, API and UI started as the README says. `COMPOSE_PROJECT_NAME` was set so that the existing local database was not used; that database and its containers were then removed.
+  - Clean checkout: the files of `git ls-files -co --exclude-standard` copied to a temporary folder (working tree, not a clone of a commit), `.env` created from `.env.example` and exported, then backend build and tests (287 and 649), `npm ci`, frontend build, lint and tests (182) all passed, and database, API and UI started as the README says. `COMPOSE_PROJECT_NAME` was set so that the existing local database was not used; that database and its containers were then removed. A clone of the pushed commit was checked later, see Final verification.
 - **Manual checks:** at `http://localhost:5173`, sign in as `owner@vetclinic.local`, open the four pages of the navigation, the seeded pet and its appointment, and check that nothing can be changed. Open `/my/pets/5eed0000-0000-4000-8000-000000000004` and read Page not found.
 - **Decisions and deviations:**
   - The pages of the pet owner have their own addresses under `/my`. The staff addresses still show Page not found to a pet owner.
@@ -614,3 +614,16 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - The owner pages show names of staff, but no price list codes or IDs.
   - `npm --prefix frontend ci` in the README, so that a fresh checkout gets the locked versions and `package-lock.json` is not rewritten.
 - **For later increments:** nothing, this was the last one.
+
+## Final verification
+
+- **Date:** 2026-12-27
+- **Commit:** `eda8e36`, cloned from `origin/implementation` into a temporary folder.
+- **Result:** AC-1 to AC-14 and BR-1 to BR-22 met. Nothing from "Out of scope" was found, and no secrets in the git history.
+- **Tests:** backend 936 passed (Domain 287, Integration 649), frontend 182 passed, 0 failed, 0 skipped. Backend build: 0 warnings, 0 errors. Frontend build and lint succeeded.
+- **Running application:** 134 of 134 scripted HTTP checks passed. The main flows were also driven by script in headless Chrome.
+- **Notes:**
+  - The README was followed with one addition: `COMPOSE_PROJECT_NAME`, so that the existing local database was not used.
+  - That no code outside the state machine decides about transitions (BR-1) has no test; a search of the code found the status set only through `Appointment.ChangeStatus`.
+  - Not tried in the browser: rescheduling, the edit forms, price list deactivation, creating an owner login, editing and removing prescriptions, and removing line items.
+  - The known limitations are listed in the README.
