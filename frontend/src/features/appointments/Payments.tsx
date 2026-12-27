@@ -3,49 +3,44 @@ import { ApiError } from '../../shared/api/ApiError'
 import { formatDateTime } from '../../shared/clinicTime'
 import { Button } from '../../shared/ui/Button'
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
+import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { Panel } from '../../shared/ui/Panel'
+import { Table } from '../../shared/ui/Table'
 import { TextField } from '../../shared/ui/TextField'
 import { useClinicTimeZone } from '../auth/api'
 import { formatPrice, readNumber } from '../catalog/numbers'
 import { recordPayment, type Appointment } from './api'
 import { useRecordListMutation } from './useRecordListMutation'
 
-/** The payments of an appointment with the balance of the server, and the form to record one (BR-11). */
+/** The total and balance of the server, the payments of an appointment, and the form to record one (BR-11). */
 export function Payments({ appointment }: { appointment: Appointment }) {
   const timeZone = useClinicTimeZone()
 
   return (
-    <section aria-labelledby="payments" className="mt-8">
-      <h2 id="payments" className="text-xl font-semibold">
-        Payments
-      </h2>
+    <Panel id="payments" title="Payments">
+      <div className="mt-3 flex flex-col gap-1 border-b border-line pb-3">
+        <p className="text-muted">Total: {formatPrice(appointment.total)}</p>
+        <p className="text-section font-semibold">Balance: {formatPrice(appointment.balance)}</p>
+      </div>
       {appointment.payments.length === 0 ? (
-        <p className="mt-4 text-slate-600">No payments are recorded.</p>
+        <EmptyState message="No payments are recorded." />
       ) : (
-        <div className="mt-4 overflow-x-auto">
-          <table aria-labelledby="payments" className="w-full text-left">
-            <thead>
-              <tr className="border-b border-slate-300">
-                <th scope="col" className="py-2 pr-4">Date</th>
-                <th scope="col" className="py-2 pr-4">Amount</th>
-                <th scope="col" className="py-2">Recorded by</th>
-              </tr>
-            </thead>
-            <tbody>
-              {appointment.payments.map((payment) => (
-                <tr key={payment.id} className="border-b border-slate-200">
-                  <td className="py-2 pr-4">{formatDateTime(payment.date, timeZone)}</td>
-                  <td className="py-2 pr-4">{formatPrice(payment.amount)}</td>
-                  <td className="py-2">{payment.recordedByName}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="-mx-3">
+          <Table
+            labelledBy="payments"
+            rows={appointment.payments}
+            rowKey={(payment) => payment.id}
+            columns={[
+              { header: 'Date', cell: (payment) => formatDateTime(payment.date, timeZone) },
+              { header: 'Amount', cell: (payment) => formatPrice(payment.amount) },
+              { header: 'Recorded by', cell: (payment) => payment.recordedByName },
+            ]}
+          />
         </div>
       )}
-      <p className="mt-4 font-semibold">Balance: {formatPrice(appointment.balance)}</p>
       <PaymentForm appointment={appointment} />
-    </section>
+    </Panel>
   )
 }
 
@@ -59,7 +54,7 @@ function PaymentForm({ appointment }: { appointment: Appointment }) {
   const message = record.error && !amountErrors && <ErrorMessage message={record.error.message} />
 
   if (!appointment.canRecordPayment) {
-    return message ? <div className="mt-4">{message}</div> : null
+    return message ? <div className="mt-3">{message}</div> : null
   }
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -84,7 +79,7 @@ function PaymentForm({ appointment }: { appointment: Appointment }) {
 
   return (
     <>
-      <form noValidate onSubmit={submit} className="mt-4 flex max-w-xl flex-col items-start gap-4">
+      <form noValidate onSubmit={submit} className="mt-3 flex flex-col gap-3 border-t border-line pt-4">
         {message}
         <TextField
           label="Payment amount"

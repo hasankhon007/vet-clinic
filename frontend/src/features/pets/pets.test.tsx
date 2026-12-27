@@ -356,14 +356,14 @@ describe('pet card history', () => {
       renderApp('/pets/pet-1')
 
       expect(await rowsOf('Appointments')).toEqual([
-        ['2026-03-11 00:30', 'Vera Vet', 'In progress', ''],
-        ['2026-01-05 09:00', 'Victor Vet', 'Closed', 'Otitis'],
+        ['11 Mar 2026, 00:30', 'Vera Vet', 'In progress', ''],
+        ['5 Jan 2026, 09:00', 'Victor Vet', 'Closed', 'Otitis'],
       ])
       expect(await rowsOf('Weight history')).toEqual([
-        ['2026-01-05 09:00', '4.25 kg'],
-        ['2026-03-11 00:30', '4.5 kg'],
+        ['5 Jan 2026, 09:00', '4.25 kg'],
+        ['11 Mar 2026, 00:30', '4.5 kg'],
       ])
-      expect(await rowsOf('Vaccinations')).toEqual([['2026-01-05 09:00', 'Rabies', '1']])
+      expect(await rowsOf('Vaccinations')).toEqual([['5 Jan 2026, 09:00', 'Rabies', '1']])
       const link = within(screen.getByRole('table', { name: 'Vaccinations' })).getByRole('link')
       expect(link.getAttribute('href')).toBe('/appointments/appointment-1')
     },

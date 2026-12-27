@@ -129,6 +129,25 @@ describe('protected routes', () => {
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeDefined()
   })
 
+  it('the menu button of small screens opens the menu, and Escape or a link closes it', async () => {
+    fakeApi({ 'GET /api/auth/me': () => account('Administrator') })
+    startSession('token-1')
+    const { user } = renderApp()
+    const menu = await screen.findByRole('button', { name: 'Menu' })
+    const expanded = () => menu.getAttribute('aria-expanded')
+    expect(expanded()).toBe('false')
+
+    await user.click(menu)
+    expect(expanded()).toBe('true')
+    await user.keyboard('{Escape}')
+    expect(expanded()).toBe('false')
+    expect(document.activeElement).toBe(menu)
+
+    await user.click(menu)
+    await user.click(screen.getByRole('link', { name: 'Owners' }))
+    expect(expanded()).toBe('false')
+  })
+
   it('a navigation link opens its page', async () => {
     fakeApi({ 'GET /api/auth/me': () => account('Administrator') })
     startSession('token-1')

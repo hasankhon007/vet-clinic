@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { ApiError } from '../../shared/api/ApiError'
-import { Button } from '../../shared/ui/Button'
-import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { ErrorState } from '../../shared/ui/ErrorState'
 import { LoadingState } from '../../shared/ui/LoadingState'
 import { useAppointment, type Appointment } from './api'
 
@@ -26,10 +25,7 @@ export function LoadedAppointment({ children, notFound }: LoadedAppointmentProps
   }
 
   return appointment.error ? (
-    <div className="mt-4 flex flex-col items-start gap-2">
-      <ErrorMessage message={appointment.error.message} />
-      <Button onClick={() => void appointment.refetch()}>Try again</Button>
-    </div>
+    <ErrorState message={appointment.error.message} onRetry={() => void appointment.refetch()} />
   ) : (
     <LoadingState />
   )

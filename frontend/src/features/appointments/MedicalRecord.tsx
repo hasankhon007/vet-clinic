@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Panel } from '../../shared/ui/Panel'
 import {
   appointmentKey,
   appointmentsKey,
@@ -34,10 +35,7 @@ export function MedicalRecord({ appointment, onUnsavedChange = ignore }: Medical
   })
 
   return (
-    <section aria-labelledby="medical-record" className="mt-8">
-      <h2 id="medical-record" className="text-xl font-semibold">
-        Medical record
-      </h2>
+    <Panel id="medical-record" title="Medical record">
       {/* The form also stays after a refusal, so that the entered text and the reason are not lost. */}
       {appointment.canEditMedicalRecord || save.error ? (
         <MedicalRecordForm
@@ -49,22 +47,22 @@ export function MedicalRecord({ appointment, onUnsavedChange = ignore }: Medical
           onUnsavedChange={onUnsavedChange}
         />
       ) : (
-        <dl className="mt-4 grid max-w-xl grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+        <dl className="mt-3 grid grid-cols-1 gap-x-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-y-2">
           <Recorded label="Weight" value={appointment.weight === null ? null : `${appointment.weight} kg`} />
           <Recorded label="Anamnesis" value={appointment.anamnesis} />
           <Recorded label="Examination notes" value={appointment.examinationNotes} />
           <Recorded label="Diagnosis" value={appointment.diagnosis} />
         </dl>
       )}
-    </section>
+    </Panel>
   )
 }
 
 function Recorded({ label, value }: { label: string; value: string | null }) {
   return (
     <>
-      <dt className="text-slate-600">{label}</dt>
-      <dd className="whitespace-pre-wrap">{value ?? 'Not recorded'}</dd>
+      <dt className="text-muted">{label}</dt>
+      <dd className="mb-2 break-words whitespace-pre-wrap sm:mb-0">{value ?? 'Not recorded'}</dd>
     </>
   )
 }

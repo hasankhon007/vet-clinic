@@ -35,6 +35,7 @@ export function DeleteAction({ title, warning, deleteRecord, queryKeys }: Delete
   return (
     <>
       <Button
+        variant="danger"
         onClick={() => {
           remove.reset()
           setConfirming(true)
@@ -44,6 +45,7 @@ export function DeleteAction({ title, warning, deleteRecord, queryKeys }: Delete
       </Button>
       {confirming && (
         <ConfirmDialog
+          variant="danger"
           title={title}
           error={remove.error}
           isPending={remove.isPending}

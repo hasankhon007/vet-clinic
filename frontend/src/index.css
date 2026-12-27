@@ -1,1 +1,211 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* Deep green is the only accent. */
+  --color-accent: #0f766e;
+  --color-accent-strong: #115e59;
+  --color-accent-soft: #e7f2f0;
+
+  --color-canvas: #f5f5f2;
+  --color-surface: #ffffff;
+  --color-line: #e2e3de;
+  /* At least 3:1 on white, for the borders of controls. */
+  --color-control: #848a84;
+  --color-ink: #1c2421;
+  --color-muted: #55605b;
+
+  --color-danger: #b42318;
+  --color-danger-strong: #912018;
+  --color-danger-soft: #fdf0ee;
+  --color-warning: #7a4a00;
+  --color-warning-soft: #fdf4e1;
+
+  /* A text and a background colour for each appointment status. */
+  --color-status-scheduled: #3f4b5b;
+  --color-status-scheduled-soft: #eceff3;
+  --color-status-checked-in: #1d4ed8;
+  --color-status-checked-in-soft: #e8effd;
+  --color-status-in-progress: #6d28d9;
+  --color-status-in-progress-soft: #f1ebfd;
+  --color-status-on-hold: #8a4b00;
+  --color-status-on-hold-soft: #fdf0d5;
+  --color-status-ready: #0b6178;
+  --color-status-ready-soft: #e0f3f8;
+  --color-status-paid: #2f6212;
+  --color-status-paid-soft: #e9f5df;
+  --color-status-closed: #ffffff;
+  --color-status-closed-soft: #3f4743;
+  --color-status-cancelled: #a31621;
+  --color-status-cancelled-soft: #fdebec;
+
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.25rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.5rem;
+  --text-section: 1.0625rem;
+  --text-section--line-height: 1.5rem;
+  --text-title: 1.5rem;
+  --text-title--line-height: 2rem;
+
+  --spacing-page: 2rem;
+  --spacing-section: 1.5rem;
+  --spacing-panel: 1.25rem;
+
+  --radius-control: 0.375rem;
+  --radius-panel: 0.5rem;
+}
+
+@layer base {
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    /* Times and money line up. */
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  dialog {
+    color: var(--color-ink);
+  }
+}
+
+/*
+ * A table that becomes one block for each row when its container is narrow. The column name then stands before each
+ * value. The roles in the markup keep it a table for screen readers.
+ */
+@utility data-table {
+  width: 100%;
+  text-align: left;
+
+  th {
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--color-line);
+    color: var(--color-muted);
+    font-size: var(--text-small);
+    font-weight: 600;
+  }
+
+  td {
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--color-line);
+    vertical-align: top;
+    /* Breaks only a word that is longer than its column, and never narrows a column for that. */
+    overflow-wrap: break-word;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  tbody tr:hover {
+    background: var(--color-accent-soft);
+  }
+
+  @container (width < 44rem) {
+    display: block;
+
+    caption,
+    tbody,
+    tr {
+      display: block;
+    }
+
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tr {
+      padding: 0.625rem 0;
+      border-bottom: 1px solid var(--color-line);
+    }
+
+    tbody tr:last-child {
+      border-bottom: 0;
+    }
+
+    td {
+      display: grid;
+      grid-template-columns: 7.5rem minmax(0, 1fr);
+      gap: 0.75rem;
+      padding: 0.25rem 0.75rem;
+      border: 0;
+    }
+
+    /* A value that is empty needs no label. */
+    td:has(> div:empty) {
+      display: none;
+    }
+
+    td::before {
+      content: attr(data-label);
+      content: attr(data-label) / '';
+      color: var(--color-muted);
+      font-size: var(--text-small);
+    }
+  }
+}
+
+/* The appointments on a narrow screen: three short lines for each, in place of a labelled line for each value. */
+@utility appointment-rows {
+  @container (width < 44rem) {
+    tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding: 0.625rem 0;
+    }
+
+    td {
+      display: block;
+    }
+
+    td::before {
+      content: none;
+    }
+
+    td:nth-child(1) {
+      grid-area: 1 / 1;
+    }
+
+    td:nth-child(2) {
+      grid-area: 2 / 2;
+      text-align: right;
+      color: var(--color-muted);
+    }
+
+    td:nth-child(2) > div::after {
+      content: ' min';
+    }
+
+    td:nth-child(3) {
+      grid-area: 2 / 1;
+    }
+
+    td:nth-child(4) {
+      grid-area: 3 / 1 / auto / -1;
+      color: var(--color-muted);
+    }
+
+    td:nth-child(5) {
+      grid-area: 1 / 2;
+      text-align: right;
+    }
+  }
+}

@@ -183,10 +183,10 @@ describe('pet owner pages', () => {
     signedInAsOwner()
     renderApp('/my/appointments')
 
-    const link = await screen.findByRole('link', { name: '2026-01-15 10:00' })
+    const link = await screen.findByRole('link', { name: '15 Jan 2026, 10:00' })
     expect(link.getAttribute('href')).toBe('/my/appointments/visit-1')
-    // Only the buttons to the other pages, which are off with one page.
-    expect(controlsOfPage()).toEqual({ buttons: ['Previous', 'Next'], links: ['2026-01-15 10:00'], fields: [] })
+    // No page buttons, because there is one page.
+    expect(controlsOfPage()).toEqual({ buttons: [], links: ['15 Jan 2026, 10:00'], fields: [] })
   })
 
   it('the appointment list shows the next page', async () => {
@@ -212,7 +212,7 @@ describe('pet owner pages', () => {
     expect(within(items).getByRole('cell', { name: 'Examination' })).toBeDefined()
     expect(screen.queryByText(/EXAM-7/)).toBeNull()
     expect(screen.getByRole('row', { name: /Amoxicillin, tablet 1 tablet twice a day 7/ })).toBeDefined()
-    expect(screen.getByRole('row', { name: /2026-01-15 11:00 150\.00/ })).toBeDefined()
+    expect(screen.getByRole('row', { name: /15 Jan 2026, 11:00 150\.00/ })).toBeDefined()
     expect(screen.getByText('Balance: 0.00')).toBeDefined()
     expect(screen.queryByRole('heading', { name: 'Audit log' })).toBeNull()
     expect(controlsOfPage()).toEqual({ buttons: [], links: ['Rex'], fields: [] })
@@ -256,8 +256,8 @@ describe('pet owner pages', () => {
     await screen.findByRole('table')
     const rows = screen.getAllByRole('row').slice(1)
     expect(rows.map((row) => row.textContent)).toEqual([
-      '2026-02-01 11:0020.50MurkaOpen appointment',
-      '2026-01-15 11:00150.00RexOpen appointment',
+      '1 Feb 2026, 11:0020.50MurkaOpen appointment',
+      '15 Jan 2026, 11:00150.00RexOpen appointment',
     ])
     expect(controlsOfPage()).toEqual({ buttons: [], links: ['Open appointment', 'Open appointment'], fields: [] })
   })

@@ -1,9 +1,10 @@
+import { PageHeader } from '../../shared/ui/PageHeader'
 import { AppointmentForm } from './AppointmentForm'
 
 export function NewAppointmentPage() {
   return (
     <>
-      <h1 className="text-2xl font-semibold">Book appointment</h1>
+      <PageHeader title="Book appointment" />
       <AppointmentForm />
     </>
   )

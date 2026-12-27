@@ -1,22 +1,24 @@
 import { Link } from 'react-router'
+import { PageHeader } from '../../shared/ui/PageHeader'
+import { linkClass } from '../../shared/ui/styles'
 import { AppointmentForm } from './AppointmentForm'
 import { LoadedAppointment } from './LoadedAppointment'
 
 export function EditAppointmentPage() {
   return (
     <>
-      <h1 className="text-2xl font-semibold">Reschedule appointment</h1>
+      <PageHeader title="Reschedule appointment" />
       <LoadedAppointment>
         {(appointment) =>
           appointment.canBeRescheduled ? (
             <>
-              <p className="mt-2 text-slate-600">Pet: {appointment.petName}</p>
+              <p className="mt-2 text-muted">Pet: {appointment.petName}</p>
               <AppointmentForm key={appointment.id} appointment={appointment} />
             </>
           ) : (
             <>
-              <p className="mt-2 text-slate-600">Only a scheduled appointment can be changed.</p>
-              <Link to={`/appointments/${appointment.id}`} className="text-teal-700 underline">
+              <p className="mt-2 text-muted">Only a scheduled appointment can be changed.</p>
+              <Link to={`/appointments/${appointment.id}`} className={linkClass}>
                 Back to the appointment
               </Link>
             </>

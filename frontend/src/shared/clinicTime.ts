@@ -23,15 +23,19 @@ function wallTime(moment: Date, timeZone: string): WallTime {
   return { year: part('year'), month: part('month'), day: part('day'), hour: part('hour'), minute: part('minute') }
 }
 
-/** A moment from the API as "yyyy-MM-dd HH:mm" in the clinic. */
+// Fixed names, so that every browser writes a date the same way.
+const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** A moment from the API as "15 Jan 2026, 10:00" in the clinic. */
 export function formatDateTime(moment: string, timeZone: string): string {
   const { year, month, day, hour, minute } = wallTime(new Date(moment), timeZone)
-  return `${year}-${month}-${day} ${hour}:${minute}`
+  return `${Number(day)} ${monthNames[Number(month) - 1]} ${year}, ${hour}:${minute}`
 }
 
 /** A moment from the API as the value of a datetime-local input. */
 export function toDateTimeInput(moment: string, timeZone: string): string {
-  return formatDateTime(moment, timeZone).replace(' ', 'T')
+  const { year, month, day, hour, minute } = wallTime(new Date(moment), timeZone)
+  return `${year}-${month}-${day}T${hour}:${minute}`
 }
 
 // How far the clinic clock is ahead of UTC at this moment, in milliseconds.

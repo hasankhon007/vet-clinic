@@ -60,16 +60,18 @@ export function MedicalRecordForm({
 
   return (
     // noValidate: the server validates, and its messages are shown next to the fields.
-    <form noValidate onSubmit={submit} className="mt-4 flex max-w-xl flex-col gap-4">
+    <form noValidate onSubmit={submit} className="mt-3 flex flex-col gap-4">
       {error && !hasFieldErrors && <ErrorMessage message={error.message} />}
 
-      <TextField
-        label="Weight in kg"
-        inputMode="decimal"
-        value={weight}
-        onChange={(event) => setWeight(event.target.value)}
-        errors={fieldErrors.weight}
-      />
+      <div className="max-w-48">
+        <TextField
+          label="Weight in kg"
+          inputMode="decimal"
+          value={weight}
+          onChange={(event) => setWeight(event.target.value)}
+          errors={fieldErrors.weight}
+        />
+      </div>
       <TextAreaField
         label="Anamnesis"
         value={anamnesis}
@@ -89,12 +91,12 @@ export function MedicalRecordForm({
         errors={fieldErrors.diagnosis}
       />
 
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <Button type="submit" disabled={isPending}>
           {isPending ? 'Saving…' : 'Save medical record'}
         </Button>
         {/* Changing the status does not save the form. StatusActions asks first. */}
-        <p role="status" className="text-sm text-slate-600">
+        <p role="status" className="text-small text-muted">
           {hasChanges ? 'There are unsaved changes.' : isSaved ? 'Saved.' : ''}
         </p>
       </div>

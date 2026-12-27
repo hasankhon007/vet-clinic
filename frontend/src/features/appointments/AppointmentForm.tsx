@@ -5,8 +5,10 @@ import { ApiError } from '../../shared/api/ApiError'
 import { fromDateTimeInput, toDateTimeInput } from '../../shared/clinicTime'
 import { Button } from '../../shared/ui/Button'
 import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { ErrorState } from '../../shared/ui/ErrorState'
 import { LoadingState } from '../../shared/ui/LoadingState'
 import { SelectField } from '../../shared/ui/SelectField'
+import { buttonClass } from '../../shared/ui/styles'
 import { TextAreaField } from '../../shared/ui/TextAreaField'
 import { TextField } from '../../shared/ui/TextField'
 import { useClinicTimeZone } from '../auth/api'
@@ -30,10 +32,7 @@ export function AppointmentForm({ appointment }: { appointment?: Appointment }) 
   }
 
   return veterinarians.error ? (
-    <div className="mt-4 flex flex-col items-start gap-2">
-      <ErrorMessage message={veterinarians.error.message} />
-      <Button onClick={() => void veterinarians.refetch()}>Try again</Button>
-    </div>
+    <ErrorState message={veterinarians.error.message} onRetry={() => void veterinarians.refetch()} />
   ) : (
     <LoadingState />
   )
@@ -83,10 +82,12 @@ function Fields({ appointment, veterinarians }: { appointment?: Appointment; vet
 
   return (
     // noValidate: the server validates, and its messages are shown next to the fields.
-    <form noValidate onSubmit={submit} className="mt-4 flex max-w-md flex-col gap-4">
+    <form noValidate onSubmit={submit} className="mt-4 flex max-w-2xl flex-col gap-4 rounded-panel border border-line bg-surface p-panel">
       {save.error && !hasFieldErrors && <ErrorMessage message={save.error.message} />}
 
       {!appointment && <PetPicker petId={petId} onChange={setPetId} errors={fieldErrors.petId} />}
+      <div className="grid items-start gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
       <SelectField
         label="Veterinarian"
         value={chosenVeterinarian}
@@ -100,6 +101,7 @@ function Fields({ appointment, veterinarians }: { appointment?: Appointment; vet
           </option>
         ))}
       </SelectField>
+        </div>
       <TextField
         label={`Start (${timeZone} time)`}
         type="datetime-local"
@@ -115,6 +117,7 @@ function Fields({ appointment, veterinarians }: { appointment?: Appointment; vet
         onChange={(event) => setDuration(event.target.value)}
         errors={fieldErrors.durationMinutes}
       />
+      </div>
       <TextAreaField
         label="Complaint"
         value={complaint}
@@ -122,11 +125,11 @@ function Fields({ appointment, veterinarians }: { appointment?: Appointment; vet
         errors={fieldErrors.complaint}
       />
 
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
         <Button type="submit" disabled={save.isPending}>
           {save.isPending ? 'Saving…' : appointment ? 'Save' : 'Book'}
         </Button>
-        <Link to={appointment ? `/appointments/${appointment.id}` : '/appointments'} className="text-teal-700 underline">
+        <Link to={appointment ? `/appointments/${appointment.id}` : '/appointments'} className={buttonClass('secondary')}>
           Cancel
         </Link>
       </div>

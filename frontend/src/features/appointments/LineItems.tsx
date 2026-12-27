@@ -2,7 +2,11 @@ import { useState } from 'react'
 import { ApiError } from '../../shared/api/ApiError'
 import { Button } from '../../shared/ui/Button'
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
+import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { Panel } from '../../shared/ui/Panel'
+import { dangerLinkClass } from '../../shared/ui/styles'
+import { Table, type Column } from '../../shared/ui/Table'
 import { TextField } from '../../shared/ui/TextField'
 import { formatPrice, readNumber } from '../catalog/numbers'
 import { changeLineItem, removeLineItem, type Appointment, type LineItem } from './api'
@@ -10,8 +14,8 @@ import { LineItemForm } from './LineItemForm'
 import { useRecordListMutation } from './useRecordListMutation'
 
 /**
- * The services and medications of an appointment with the total of the server. They can be changed when the server says
- * that the signed-in user may change the medical record (BR-6).
+ * The services and medications of an appointment. They can be changed when the server says that the signed-in user may
+ * change the medical record (BR-6).
  */
 export function LineItems({ appointment, showCodes = true }: { appointment: Appointment; showCodes?: boolean }) {
   // The item whose removal is being confirmed.
@@ -23,77 +27,70 @@ export function LineItems({ appointment, showCodes = true }: { appointment: Appo
   const canEdit = appointment.canEditMedicalRecord
   const quantityErrors = change.error instanceof ApiError ? change.error.fieldErrors.quantity : undefined
 
+  const columns: Column<LineItem>[] = [
+    {
+      header: 'Item',
+      cell: (item) => (
+        <>
+          {item.name}
+          {showCodes && ` (${item.code})`}
+        </>
+      ),
+    },
+    {
+      header: 'Quantity',
+      cell: (item) =>
+        canEdit ? (
+          <QuantityForm
+            item={item}
+            errors={change.variables?.id === item.id ? quantityErrors : undefined}
+            isPending={change.isPending}
+            onSave={(quantity) => change.mutate({ id: item.id, quantity })}
+          />
+        ) : (
+          item.quantity
+        ),
+    },
+    { header: 'Unit price', cell: (item) => <span className="whitespace-nowrap">{formatPrice(item.unitPrice)}</span> },
+    { header: 'Amount', cell: (item) => <span className="whitespace-nowrap">{formatPrice(item.amount)}</span> },
+    { header: 'Performer', cell: (item) => item.performerName },
+  ]
+  if (canEdit) {
+    columns.push({
+      header: 'Actions',
+      cell: (item) => (
+        <button
+          type="button"
+          className={dangerLinkClass}
+          onClick={() => {
+            remove.reset()
+            setRemoving(item)
+          }}
+        >
+          Remove <span className="sr-only">{item.name}</span>
+        </button>
+      ),
+    })
+  }
+
   return (
-    <section aria-labelledby="line-items" className="mt-8">
-      <h2 id="line-items" className="text-xl font-semibold">
-        Services and medications
-      </h2>
+    <Panel id="line-items" title="Services and medications">
       {change.error && !quantityErrors && (
-        <div className="mt-4">
+        <div className="mt-3">
           <ErrorMessage message={change.error.message} />
         </div>
       )}
       {appointment.lineItems.length === 0 ? (
-        <p className="mt-4 text-slate-600">No services or medications are added.</p>
+        <EmptyState message="No services or medications are added." />
       ) : (
-        <div className="mt-4 overflow-x-auto">
-          <table aria-labelledby="line-items" className="w-full text-left">
-            <thead>
-              <tr className="border-b border-slate-300">
-                <th scope="col" className="py-2 pr-4">Item</th>
-                <th scope="col" className="py-2 pr-4">Quantity</th>
-                <th scope="col" className="py-2 pr-4">Unit price</th>
-                <th scope="col" className="py-2 pr-4">Amount</th>
-                <th scope="col" className="py-2 pr-4">Performer</th>
-                {canEdit && <th scope="col" className="py-2">Actions</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {appointment.lineItems.map((item) => (
-                <tr key={item.id} className="border-b border-slate-200">
-                  <td className="py-2 pr-4">
-                    {item.name}
-                    {showCodes && ` (${item.code})`}
-                  </td>
-                  <td className="py-2 pr-4">
-                    {canEdit ? (
-                      <QuantityForm
-                        item={item}
-                        errors={change.variables?.id === item.id ? quantityErrors : undefined}
-                        isPending={change.isPending}
-                        onSave={(quantity) => change.mutate({ id: item.id, quantity })}
-                      />
-                    ) : (
-                      item.quantity
-                    )}
-                  </td>
-                  <td className="py-2 pr-4">{formatPrice(item.unitPrice)}</td>
-                  <td className="py-2 pr-4">{formatPrice(item.amount)}</td>
-                  <td className="py-2 pr-4">{item.performerName}</td>
-                  {canEdit && (
-                    <td className="py-2">
-                      <button
-                        type="button"
-                        className="text-teal-700 underline"
-                        onClick={() => {
-                          remove.reset()
-                          setRemoving(item)
-                        }}
-                      >
-                        Remove {item.name}
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="mt-2 -mx-3">
+          <Table labelledBy="line-items" columns={columns} rows={appointment.lineItems} rowKey={(item) => item.id} />
         </div>
       )}
-      <p className="mt-4 font-semibold">Total: {formatPrice(appointment.total)}</p>
       {canEdit && <LineItemForm appointmentId={appointment.id} />}
       {removing && (
         <ConfirmDialog
+          variant="danger"
           title="Remove item"
           error={remove.error}
           isPending={remove.isPending}
@@ -103,7 +100,7 @@ export function LineItems({ appointment, showCodes = true }: { appointment: Appo
           <p>{removing.name} will be removed from the appointment.</p>
         </ConfirmDialog>
       )}
-    </section>
+    </Panel>
   )
 }
 
@@ -124,16 +121,19 @@ function QuantityForm({ item, errors, isPending, onSave }: QuantityFormProps) {
         event.preventDefault()
         onSave(readNumber(quantity))
       }}
-      className="flex items-end gap-2"
+      className="flex items-start gap-2"
     >
-      <TextField
-        label={`Quantity of ${item.name}`}
-        inputMode="decimal"
-        value={quantity}
-        onChange={(event) => setQuantity(event.target.value)}
-        errors={errors}
-      />
-      <Button type="submit" disabled={isPending} aria-label={`Save quantity of ${item.name}`}>
+      <div className="w-20">
+        <TextField
+          label={`Quantity of ${item.name}`}
+          hideLabel
+          inputMode="decimal"
+          value={quantity}
+          onChange={(event) => setQuantity(event.target.value)}
+          errors={errors}
+        />
+      </div>
+      <Button variant="secondary" type="submit" disabled={isPending} aria-label={`Save quantity of ${item.name}`}>
         Save
       </Button>
     </form>

@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { Button } from '../../shared/ui/Button'
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
 import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { Panel } from '../../shared/ui/Panel'
+import type { ButtonVariant } from '../../shared/ui/styles'
 import {
   appointmentKey,
   appointmentsKey,
@@ -65,6 +67,14 @@ export function StatusActions({ appointment, hasUnsavedRecord, onRecordClosed }:
     <p>Unsaved changes in the medical record will be lost.</p>
   )
 
+  // A change that needs no reason is the usual next step.
+  function variant({ to, requiresReason }: AvailableTransition): ButtonVariant {
+    if (to === 'Cancelled') {
+      return 'danger'
+    }
+    return requiresReason ? 'secondary' : 'primary'
+  }
+
   function closeDialog() {
     setAskingFor(null)
     // A request that is still running keeps its result, which is then shown on the page.
@@ -78,15 +88,14 @@ export function StatusActions({ appointment, hasUnsavedRecord, onRecordClosed }:
   }
 
   return (
-    <section aria-labelledby="status-actions" className="mt-8 flex flex-col items-start gap-4">
-      <h2 id="status-actions" className="text-xl font-semibold">
-        Change status
-      </h2>
+    <Panel id="status-actions" title="Change status">
+      <div className="mt-3 flex flex-col gap-3">
       {change.error && !askingFor && <ErrorMessage message={change.error.message} />}
-      <div className="flex flex-wrap gap-4">
+      <div className="flex flex-col gap-2">
         {appointment.availableTransitions.map((transition) => (
           <Button
             key={transition.to}
+            variant={variant(transition)}
             disabled={change.isPending}
             onClick={() => {
               // Closing needs no reason, but it cannot be undone.
@@ -107,6 +116,7 @@ export function StatusActions({ appointment, hasUnsavedRecord, onRecordClosed }:
           title={`Move to ${statusNames[askingFor.to]}`}
           error={change.error}
           isPending={change.isPending}
+          variant={variant(askingFor)}
           onSubmit={(reason) => send(askingFor.to, reason)}
           onClose={closeDialog}
         >
@@ -125,6 +135,7 @@ export function StatusActions({ appointment, hasUnsavedRecord, onRecordClosed }:
           {lossWarning}
         </ConfirmDialog>
       )}
-    </section>
+      </div>
+    </Panel>
   )
 }

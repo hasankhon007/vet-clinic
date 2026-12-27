@@ -112,11 +112,11 @@ describe('clinic time', () => {
     })
     const { user } = renderApp('/appointments')
 
-    await user.click(await screen.findByRole('link', { name: '2030-01-08 10:00' }))
+    await user.click(await screen.findByRole('link', { name: '8 Jan 2030, 10:00' }))
 
     expect(await screen.findByRole('heading', { name: 'Appointment of Rex' })).toBeDefined()
-    expect(screen.getByText('2030-01-08 10:00')).toBeDefined()
-    expect(screen.getByText('2030-01-08 10:45')).toBeDefined()
+    expect(screen.getByText('8 Jan 2030, 10:00')).toBeDefined()
+    expect(screen.getByText('8 Jan 2030, 10:45')).toBeDefined()
   })
 
   it.each([
@@ -191,6 +191,42 @@ describe('appointments table', () => {
     expect(api.requests.at(-1)?.path).toBe('/api/appointments?status=Paid')
   })
 
+  it('removes all filters and the searched pet name with "Clear filters"', async () => {
+    const api = signedInAs('Administrator', {
+      'GET /api/appointments': list([visit]),
+      'GET /api/appointments?status=Paid': list([]),
+    })
+    const { user } = renderApp('/appointments')
+    const clear = await screen.findByRole<HTMLButtonElement>('button', { name: 'Clear filters' })
+    expect(clear.disabled).toBe(true)
+    await user.type(screen.getByRole('searchbox', { name: 'Pet name, or full chip number' }), 'Re')
+    await user.selectOptions(screen.getByLabelText('Status'), 'Paid')
+    await screen.findByText('No appointments match the filters.')
+
+    await user.click(clear)
+
+    expect(await screen.findByRole('row', { name: /Rex/ })).toBeDefined()
+    expect(screen.getByLabelText<HTMLSelectElement>('Status').value).toBe('')
+    expect(screen.getByLabelText<HTMLInputElement>('Pet name, or full chip number').value).toBe('')
+    expect(clear.disabled).toBe(true)
+    expect(api.requests.at(-1)?.path).not.toContain('status=')
+  })
+
+  it('has no page buttons when there is one page', async () => {
+    signedInAs('Administrator', { 'GET /api/appointments': list([visit]) })
+    renderApp('/appointments')
+
+    await screen.findByRole('row', { name: /Rex/ })
+    expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull()
+  })
+
+  it('offers the way back from a page after the only one', async () => {
+    signedInAs('Administrator', { 'GET /api/appointments?page=3': list([], 1, 3) })
+    renderApp('/appointments?page=3')
+
+    expect(await screen.findByRole('button', { name: 'Previous' })).toBeDefined()
+  })
+
   it('shows the message of a wrong date range next to the date', async () => {
     signedInAs('Administrator', {
       'GET /api/appointments?from=2030-01-09&to=2030-01-08': () =>
@@ -250,7 +286,7 @@ describe('booking form', () => {
 
     await user.click(screen.getByRole('link', { name: 'Appointments' }))
     await choosePet(user)
-    expect(await screen.findByRole('row', { name: /2030-01-08 10:00.*Rex.*Dana Kim/ })).toBeDefined()
+    expect(await screen.findByRole('row', { name: /8 Jan 2030, 10:00.*Rex.*Dana Kim/ })).toBeDefined()
   })
 
   // BR-4
@@ -381,7 +417,7 @@ describe('reschedule form', () => {
     signedInAs('Administrator', routes(() => checkedIn))
     const { user } = renderApp('/appointments/appointment-1')
 
-    expect(await screen.findByText('Checked in')).toBeDefined()
+    await waitFor(() => expect(shownStatus()).toBe('Checked in'))
     expect(screen.queryByRole('link', { name: 'Reschedule' })).toBeNull()
 
     await user.click(screen.getByRole('link', { name: 'Appointments' }))
@@ -406,7 +442,7 @@ describe('appointment pages for a veterinarian', () => {
     })
     const { user } = renderApp('/appointments')
 
-    const link = await screen.findByRole('link', { name: '2030-01-08 10:00' })
+    const link = await screen.findByRole('link', { name: '8 Jan 2030, 10:00' })
     expect(screen.queryByRole('link', { name: 'Book appointment' })).toBeNull()
     await user.click(link)
 
@@ -463,7 +499,7 @@ describe('status actions', () => {
     signedInAs('Administrator', { 'GET /api/appointments/appointment-1': () => json(inStatus('Closed')) })
     renderApp('/appointments/appointment-1')
 
-    expect(await screen.findByText('Closed')).toBeDefined()
+    await waitFor(() => expect(shownStatus()).toBe('Closed'))
     expect(screen.queryByRole('region', { name: 'Change status' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Move to/ })).toBeNull()
   })
@@ -658,13 +694,49 @@ describe('status actions', () => {
       [transitionsPath]: () => json((stored = inStatus('CheckedIn'))),
     })
     const { user } = renderApp('/appointments')
-    await user.click(await screen.findByRole('link', { name: '2030-01-08 10:00' }))
+    await user.click(await screen.findByRole('link', { name: '8 Jan 2030, 10:00' }))
     await user.click(await screen.findByRole('button', { name: 'Move to Checked in' }))
     await waitFor(() => expect(shownStatus()).toBe('Checked in'))
 
     await user.click(screen.getByRole('link', { name: 'Appointments' }))
 
     expect(await screen.findByRole('row', { name: /Rex.*Checked in/ })).toBeDefined()
+  })
+})
+
+describe('progress line', () => {
+  async function steps() {
+    const progress = await screen.findByRole('list', { name: 'Progress' })
+    return within(progress).getAllByRole('listitem')
+  }
+
+  it.each<[AppointmentStatus, string]>([
+    ['Scheduled', 'Scheduled'],
+    ['CheckedIn', 'Checked in'],
+    ['InProgress', 'In progress'],
+    ['OnHold', 'On hold'],
+    ['Ready', 'Ready'],
+    ['Paid', 'Paid'],
+    ['Closed', 'Closed'],
+  ])('marks the step of %s and has no control', async (status, name) => {
+    signedInAs('Administrator', { 'GET /api/appointments/appointment-1': () => json(inStatus(status)) })
+    renderApp('/appointments/appointment-1')
+
+    const items = await steps()
+    expect(items).toHaveLength(6)
+    expect(items.filter((item) => item.getAttribute('aria-current') === 'step').map((item) => item.textContent)).toEqual([
+      name,
+    ])
+    expect(within(screen.getByRole('list', { name: 'Progress' })).queryByRole('button')).toBeNull()
+  })
+
+  it('says that a cancelled appointment is cancelled and marks no step', async () => {
+    signedInAs('Administrator', { 'GET /api/appointments/appointment-1': () => json(inStatus('Cancelled')) })
+    renderApp('/appointments/appointment-1')
+
+    const items = await steps()
+    expect(items.some((item) => item.hasAttribute('aria-current'))).toBe(false)
+    expect(screen.getByText('This appointment is cancelled.')).toBeDefined()
   })
 })
 
@@ -969,6 +1041,11 @@ describe('line items', () => {
     return within(screen.getByRole('region', { name: 'Services and medications' }))
   }
 
+  // The total stands with the balance in the side column.
+  function totals() {
+    return within(screen.getByRole('region', { name: 'Payments' }))
+  }
+
   // AC-7, BR-8
   it('adds an item with a fractional quantity, shows the total of the server and removes it', async () => {
     let stored = editable
@@ -980,7 +1057,7 @@ describe('line items', () => {
     })
     const { user } = renderApp('/appointments/appointment-1')
     const select = await screen.findByLabelText('Service or medication')
-    expect(section().getByText('Total: 0.00')).toBeDefined()
+    expect(totals().getByText('Total: 0.00')).toBeDefined()
     expect(screen.queryByRole('option', { name: /Old service/ })).toBeNull()
 
     await user.selectOptions(select, 'medication:medication-1')
@@ -988,7 +1065,7 @@ describe('line items', () => {
     await user.type(screen.getByLabelText('Quantity'), '1.5')
     await user.click(screen.getByRole('button', { name: 'Add item' }))
 
-    expect(await section().findByText('Total: 38.26')).toBeDefined()
+    expect(await totals().findByText('Total: 38.26')).toBeDefined()
     expect(section().getByRole('row', { name: /Amoxicillin \(AMX\).*25\.50.*38\.26.*Dana Kim/ })).toBeDefined()
     expect(api.requests.find((r) => r.method === 'POST')?.body).toEqual({
       serviceId: null,
@@ -1000,7 +1077,7 @@ describe('line items', () => {
     expect(api.requests.some((r) => r.method === 'DELETE')).toBe(false)
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove item' }))
 
-    expect(await section().findByText('Total: 0.00')).toBeDefined()
+    expect(await totals().findByText('Total: 0.00')).toBeDefined()
     expect(section().getByText('No services or medications are added.')).toBeDefined()
     expect(screen.queryByRole('dialog')).toBeNull()
   })
@@ -1029,7 +1106,7 @@ describe('line items', () => {
     await user.type(quantity, '2')
     await user.click(screen.getByRole('button', { name: 'Save quantity of Amoxicillin' }))
 
-    expect(await section().findByText('Total: 51.00')).toBeDefined()
+    expect(await totals().findByText('Total: 51.00')).toBeDefined()
     expect(screen.queryByText(message)).toBeNull()
     expect(api.requests.filter((r) => r.method === 'PUT').map((r) => r.body)).toEqual([
       { quantity: 1.005 },
@@ -1050,7 +1127,7 @@ describe('line items', () => {
     await user.click(screen.getByRole('button', { name: 'Add item' }))
 
     expect((await section().findByRole('alert')).textContent).toBe(refused)
-    expect(section().getByText('Total: 0.00')).toBeDefined()
+    expect(totals().getByText('Total: 0.00')).toBeDefined()
   })
 
   // BR-6
@@ -1061,7 +1138,7 @@ describe('line items', () => {
     renderApp('/appointments/appointment-1')
 
     expect(await screen.findByRole('row', { name: /Amoxicillin.*1\.5.*38\.26/ })).toBeDefined()
-    expect(section().getByText('Total: 38.26')).toBeDefined()
+    expect(totals().getByText('Total: 38.26')).toBeDefined()
     expect(section().queryByRole('button')).toBeNull()
     expect(section().queryByRole('textbox')).toBeNull()
     expect(section().queryByRole('combobox')).toBeNull()
@@ -1294,7 +1371,7 @@ describe('payments', () => {
     await confirmPayment(user)
 
     expect(await section().findByText('Balance: 101.50')).toBeDefined()
-    expect(section().getByRole('row', { name: '2030-01-08 11:30 100.00 Sam Fox' })).toBeDefined()
+    expect(section().getByRole('row', { name: '8 Jan 2030, 11:30 100.00 Sam Fox' })).toBeDefined()
     expect(amount.value).toBe('')
     expect(api.requests.find((r) => r.method === 'POST')?.body).toEqual({ amount: 100 })
   })
@@ -1416,7 +1493,7 @@ describe('audit log', () => {
     })
     const { user } = renderApp('/appointments/appointment-1')
     await screen.findByRole('table', { name: 'Audit log' })
-    expect(auditRows()).toEqual([['2030-01-08 01:15', 'Sam Fox', 'Booked', '', 'Scheduled', '']])
+    expect(auditRows()).toEqual([['8 Jan 2030, 01:15', 'Sam Fox', 'Booked', '', 'Scheduled', '']])
 
     await user.click(screen.getByRole('button', { name: 'Move to Scheduled' }))
     await user.type(screen.getByLabelText('Reason'), 'Wrong pet')
@@ -1424,7 +1501,7 @@ describe('audit log', () => {
 
     await waitFor(() => expect(auditRows()).toHaveLength(2))
     expect(auditRows()[1]).toEqual([
-      '2030-01-08 09:50',
+      '8 Jan 2030, 09:50',
       'Sam Fox',
       'Status changed',
       'Checked in',
@@ -1506,7 +1583,7 @@ describe('audit log', () => {
       await user.type(screen.getByLabelText('Password'), 'a password')
       await user.click(screen.getByRole('button', { name: 'Sign in' }))
       await user.click(await screen.findByRole('link', { name: 'Appointments' }))
-      await user.click(await screen.findByRole('link', { name: '2030-01-08 10:00' }))
+      await user.click(await screen.findByRole('link', { name: '8 Jan 2030, 10:00' }))
     }
 
     await user.click(await screen.findByRole('button', { name: 'Move to Checked in' }))

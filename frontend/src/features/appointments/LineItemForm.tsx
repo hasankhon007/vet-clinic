@@ -1,7 +1,9 @@
 import { useState, type SubmitEvent } from 'react'
 import { ApiError } from '../../shared/api/ApiError'
 import { Button } from '../../shared/ui/Button'
+import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { ErrorState } from '../../shared/ui/ErrorState'
 import { LoadingState } from '../../shared/ui/LoadingState'
 import { SelectField } from '../../shared/ui/SelectField'
 import { TextField } from '../../shared/ui/TextField'
@@ -22,17 +24,13 @@ export function LineItemForm({ appointmentId }: { appointmentId: string }) {
   const loadError = services.error ?? medications.error
   if (!services.data || !medications.data) {
     return loadError ? (
-      <div className="mt-4 flex flex-col items-start gap-2">
-        <ErrorMessage message={loadError.message} />
-        <Button
-          onClick={() => {
-            void services.refetch()
-            void medications.refetch()
-          }}
-        >
-          Try again
-        </Button>
-      </div>
+      <ErrorState
+        message={loadError.message}
+        onRetry={() => {
+          void services.refetch()
+          void medications.refetch()
+        }}
+      />
     ) : (
       <LoadingState />
     )
@@ -41,7 +39,7 @@ export function LineItemForm({ appointmentId }: { appointmentId: string }) {
   const activeServices = services.data.filter((service) => service.isActive)
   const activeMedications = medications.data.filter((medication) => medication.isActive)
   if (activeServices.length === 0 && activeMedications.length === 0) {
-    return <p className="mt-4 text-slate-600">The price list has no active services or medications.</p>
+    return <EmptyState message="The price list has no active services or medications." />
   }
 
   const fieldErrors = add.error instanceof ApiError ? add.error.fieldErrors : {}
@@ -66,8 +64,9 @@ export function LineItemForm({ appointmentId }: { appointmentId: string }) {
   }
 
   return (
-    <form noValidate onSubmit={submit} className="mt-4 flex max-w-xl flex-col items-start gap-4">
+    <form noValidate onSubmit={submit} className="mt-3 flex flex-col gap-3 border-t border-line pt-4">
       {add.error && !itemErrors && !fieldErrors.quantity && <ErrorMessage message={add.error.message} />}
+      <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_6rem_auto]">
       <SelectField
         label="Service or medication"
         value={choice}
@@ -97,9 +96,12 @@ export function LineItemForm({ appointmentId }: { appointmentId: string }) {
         onChange={(event) => setQuantity(event.target.value)}
         errors={fieldErrors.quantity}
       />
-      <Button type="submit" disabled={add.isPending}>
-        {add.isPending ? 'Adding…' : 'Add item'}
-      </Button>
+        <div className="flex flex-col sm:pt-6">
+          <Button variant="secondary" type="submit" disabled={add.isPending}>
+            {add.isPending ? 'Adding…' : 'Add item'}
+          </Button>
+        </div>
+      </div>
     </form>
   )
 }

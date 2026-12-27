@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Button } from './Button'
 import { ErrorMessage } from './ErrorMessage'
+import type { ButtonVariant } from './styles'
 
 interface ConfirmDialogProps {
   /** Names the change. Also the label of the button that makes it. */
@@ -12,10 +13,12 @@ interface ConfirmDialogProps {
   onClose: () => void
   /** What the user should know or fill in before confirming. */
   children: ReactNode
+  /** Danger for a change that removes or ends something. */
+  variant?: ButtonVariant
 }
 
 /** Asks for confirmation of a change. */
-export function ConfirmDialog({ title, error, isPending, onSubmit, onClose, children }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, error, isPending, onSubmit, onClose, children, variant = 'primary' }: ConfirmDialogProps) {
   const titleId = useId()
   const dialogRef = useRef<HTMLDialogElement>(null)
 
@@ -36,7 +39,7 @@ export function ConfirmDialog({ title, error, isPending, onSubmit, onClose, chil
         event.preventDefault()
         onClose()
       }}
-      className="m-auto w-full max-w-md rounded p-6 backdrop:bg-black/40"
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-panel border border-line bg-surface p-panel backdrop:bg-black/40"
     >
       <form
         noValidate
@@ -46,23 +49,18 @@ export function ConfirmDialog({ title, error, isPending, onSubmit, onClose, chil
         }}
         className="flex flex-col gap-4"
       >
-        <h2 id={titleId} className="text-xl font-semibold">
+        <h2 id={titleId} className="text-section font-semibold">
           {title}
         </h2>
         {error && <ErrorMessage message={error.message} />}
         {children}
-        <div className="flex flex-wrap items-center gap-4">
-          <Button type="submit" disabled={isPending}>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button variant="secondary" disabled={isPending} onClick={onClose}>
+            Back
+          </Button>
+          <Button type="submit" variant={variant} disabled={isPending}>
             {title}
           </Button>
-          <button
-            type="button"
-            className="text-teal-700 underline disabled:opacity-50"
-            disabled={isPending}
-            onClick={onClose}
-          >
-            Back
-          </button>
         </div>
       </form>
     </dialog>

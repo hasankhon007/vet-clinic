@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import { ApiError } from '../../shared/api/ApiError'
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
+import { EmptyState } from '../../shared/ui/EmptyState'
+import { Panel } from '../../shared/ui/Panel'
+import { dangerLinkClass, linkClass } from '../../shared/ui/styles'
+import { Table, type Column } from '../../shared/ui/Table'
 import { changePrescription, removePrescription, type Appointment, type Prescription } from './api'
 import { PrescriptionForm } from './PrescriptionForm'
 import { PrescriptionInputs } from './PrescriptionInputs'
@@ -18,57 +22,54 @@ export function Prescriptions({ appointment }: { appointment: Appointment }) {
   const remove = useRecordListMutation(appointment.id, (id: string) => removePrescription(appointment.id, id))
   const canEdit = appointment.canEditMedicalRecord
 
+  const columns: Column<Prescription>[] = [
+    {
+      header: 'Medication',
+      cell: (prescription) => (
+        <>
+          {prescription.medicationName}, {prescription.dosageForm}
+        </>
+      ),
+    },
+    { header: 'Dosage', cell: (prescription) => prescription.dosage },
+    { header: 'Frequency', cell: (prescription) => prescription.frequency },
+    { header: 'Days', cell: (prescription) => prescription.durationDays },
+  ]
+  if (canEdit) {
+    columns.push({
+      header: 'Actions',
+      cell: (prescription) => (
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <button type="button" className={linkClass} onClick={() => setEditing(prescription)}>
+            Edit <span className="sr-only">prescription of {prescription.medicationName}</span>
+          </button>
+          <button
+            type="button"
+            className={dangerLinkClass}
+            onClick={() => {
+              remove.reset()
+              setRemoving(prescription)
+            }}
+          >
+            Remove <span className="sr-only">prescription of {prescription.medicationName}</span>
+          </button>
+        </div>
+      ),
+    })
+  }
+
   return (
-    <section aria-labelledby="prescriptions" className="mt-8">
-      <h2 id="prescriptions" className="text-xl font-semibold">
-        Prescriptions
-      </h2>
+    <Panel id="prescriptions" title="Prescriptions">
       {appointment.prescriptions.length === 0 ? (
-        <p className="mt-4 text-slate-600">Nothing is prescribed.</p>
+        <EmptyState message="Nothing is prescribed." />
       ) : (
-        <div className="mt-4 overflow-x-auto">
-          <table aria-labelledby="prescriptions" className="w-full text-left">
-            <thead>
-              <tr className="border-b border-slate-300">
-                <th scope="col" className="py-2 pr-4">Medication</th>
-                <th scope="col" className="py-2 pr-4">Dosage</th>
-                <th scope="col" className="py-2 pr-4">Frequency</th>
-                <th scope="col" className="py-2 pr-4">Days</th>
-                {canEdit && <th scope="col" className="py-2">Actions</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {appointment.prescriptions.map((prescription) => (
-                <tr key={prescription.id} className="border-b border-slate-200">
-                  <td className="py-2 pr-4">
-                    {prescription.medicationName}, {prescription.dosageForm}
-                  </td>
-                  <td className="py-2 pr-4">{prescription.dosage}</td>
-                  <td className="py-2 pr-4">{prescription.frequency}</td>
-                  <td className="py-2 pr-4">{prescription.durationDays}</td>
-                  {canEdit && (
-                    <td className="py-2">
-                      <div className="flex flex-wrap gap-4">
-                        <button type="button" className="text-teal-700 underline" onClick={() => setEditing(prescription)}>
-                          Edit prescription of {prescription.medicationName}
-                        </button>
-                        <button
-                          type="button"
-                          className="text-teal-700 underline"
-                          onClick={() => {
-                            remove.reset()
-                            setRemoving(prescription)
-                          }}
-                        >
-                          Remove prescription of {prescription.medicationName}
-                        </button>
-                      </div>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="mt-2 -mx-3">
+          <Table
+            labelledBy="prescriptions"
+            columns={columns}
+            rows={appointment.prescriptions}
+            rowKey={(prescription) => prescription.id}
+          />
         </div>
       )}
       {canEdit && <PrescriptionForm appointmentId={appointment.id} />}
@@ -77,6 +78,7 @@ export function Prescriptions({ appointment }: { appointment: Appointment }) {
       )}
       {removing && (
         <ConfirmDialog
+          variant="danger"
           title="Remove prescription"
           error={remove.error}
           isPending={remove.isPending}
@@ -86,7 +88,7 @@ export function Prescriptions({ appointment }: { appointment: Appointment }) {
           <p>The prescription of {removing.medicationName} will be removed from the appointment.</p>
         </ConfirmDialog>
       )}
-    </section>
+    </Panel>
   )
 }
 

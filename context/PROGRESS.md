@@ -627,3 +627,12 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - That no code outside the state machine decides about transitions (BR-1) has no test; a search of the code found the status set only through `Appointment.ChangeStatus`.
   - Not tried in the browser: rescheduling, the edit forms, price list deactivation, creating an owner login, editing and removing prescriptions, and removing line items.
   - The known limitations are listed in the README.
+
+## Frontend redesign, step 1 of 2
+
+- **Date:** 2026-12-27
+- **Result:** completed
+- **Built:** appearance and layout only, for sign-in, the app layout, the appointments list, the appointment page and the booking and reschedule forms. Theme values are in `frontend/src/index.css`, shared components in `frontend/src/shared/ui`. New on screen: "Clear filters" and a display-only progress line. No backend or API change.
+- **Dependencies:** `lucide-react` for the icons of the navigation and buttons; `@fontsource-variable/inter` for a self-hosted variable font. Both were asked for with the redesign.
+- **Affects other pages:** they use the same fields, buttons and date format, but their own layout is left for step 2.
+- **Tests:** `npm --prefix frontend test`: 194 passed (before: 182). Lint and build succeeded.

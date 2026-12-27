@@ -1,7 +1,9 @@
 import { useState, type SubmitEvent } from 'react'
 import { ApiError } from '../../shared/api/ApiError'
 import { Button } from '../../shared/ui/Button'
+import { EmptyState } from '../../shared/ui/EmptyState'
 import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { ErrorState } from '../../shared/ui/ErrorState'
 import { LoadingState } from '../../shared/ui/LoadingState'
 import { SelectField } from '../../shared/ui/SelectField'
 import { useMedications } from '../catalog/api'
@@ -23,10 +25,7 @@ export function PrescriptionForm({ appointmentId }: { appointmentId: string }) {
 
   if (!medications.data) {
     return medications.error ? (
-      <div className="mt-4 flex flex-col items-start gap-2">
-        <ErrorMessage message={medications.error.message} />
-        <Button onClick={() => void medications.refetch()}>Try again</Button>
-      </div>
+      <ErrorState message={medications.error.message} onRetry={() => void medications.refetch()} />
     ) : (
       <LoadingState />
     )
@@ -34,7 +33,7 @@ export function PrescriptionForm({ appointmentId }: { appointmentId: string }) {
 
   const active = medications.data.filter((medication) => medication.isActive)
   if (active.length === 0) {
-    return <p className="mt-4 text-slate-600">The price list has no active medications.</p>
+    return <EmptyState message="The price list has no active medications." />
   }
 
   const fieldErrors = add.error instanceof ApiError ? add.error.fieldErrors : {}
@@ -53,8 +52,9 @@ export function PrescriptionForm({ appointmentId }: { appointmentId: string }) {
   }
 
   return (
-    <form noValidate onSubmit={submit} className="mt-4 flex max-w-xl flex-col items-start gap-4">
+    <form noValidate onSubmit={submit} className="mt-3 flex flex-col gap-3 border-t border-line pt-4">
       {add.error && Object.keys(fieldErrors).length === 0 && <ErrorMessage message={add.error.message} />}
+      <div className="grid items-start gap-3 sm:grid-cols-2">
       <SelectField
         label="Medication"
         value={medicationId}
@@ -68,10 +68,13 @@ export function PrescriptionForm({ appointmentId }: { appointmentId: string }) {
           </option>
         ))}
       </SelectField>
-      <PrescriptionInputs value={text} onChange={setText} errors={fieldErrors} />
-      <Button type="submit" disabled={add.isPending}>
-        {add.isPending ? 'Adding…' : 'Add prescription'}
-      </Button>
+        <PrescriptionInputs value={text} onChange={setText} errors={fieldErrors} />
+      </div>
+      <div>
+        <Button variant="secondary" type="submit" disabled={add.isPending}>
+          {add.isPending ? 'Adding…' : 'Add prescription'}
+        </Button>
+      </div>
     </form>
   )
 }
