@@ -97,7 +97,7 @@ public sealed class ApiFixture : IAsyncLifetime
         // Random, because the database is shared by the whole run and the number must be unique.
         var phone = "+1" + Random.Shared.NextInt64(1_000_000_000, 10_000_000_000).ToString(CultureInfo.InvariantCulture);
         var owner = new Owner($"Owner {phone}", phone);
-        var pet = new Pet(owner.Id, "Rex", Species.Dog, "Beagle", Sex.Male, new DateOnly(2020, 5, 17), "Brown");
+        var pet = new Pet(owner.Id, "Rex", Species.Dog, "Beagle", Sex.Male, new DateOnly(2020, 5, 17), "Brown", today: new DateOnly(2026, 1, 1));
         dbContext.Owners.Add(owner);
         dbContext.Pets.Add(pet);
         await dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -105,14 +105,14 @@ public sealed class ApiFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Stores an appointment of a new pet in any status, without the transitions that would lead there. It may start
+    /// Stores an appointment of a pet, or of a new one, in any status, without the transitions that would lead there. It may start
     /// in the past. The seeded administrator is responsible for it.
     /// </summary>
     public async Task<Guid> CreateAppointmentAsync(
-        AppointmentStatus status, Guid veterinarianId, DateTimeOffset startTime, int durationMinutes = 30)
+        AppointmentStatus status, Guid veterinarianId, DateTimeOffset startTime, int durationMinutes = 30, Guid? petId = null)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var pet = await CreatePetAsync();
+        var bookedPetId = petId ?? (await CreatePetAsync()).Id;
         await using var scope = Factory.Services.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var administratorId = await (
@@ -122,7 +122,7 @@ public sealed class ApiFixture : IAsyncLifetime
             select employee.Id).SingleAsync(cancellationToken);
 
         var appointment = new Appointment(
-            pet.Id, veterinarianId, administratorId, startTime, durationMinutes, "Limping", now: startTime);
+            bookedPetId, veterinarianId, administratorId, startTime, durationMinutes, "Limping", now: startTime);
         dbContext.Appointments.Add(appointment);
         // The status is part of the overlap rule, so it is set before the row is written.
         dbContext.Entry(appointment).Property(stored => stored.Status).CurrentValue = status;

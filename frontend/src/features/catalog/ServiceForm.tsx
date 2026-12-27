@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type SubmitEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api/ApiError'
-import { Button } from '../../shared/ui/Button'
-import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { FieldGroup } from '../../shared/ui/FieldGroup'
+import { FormCard } from '../../shared/ui/FormCard'
 import { SelectField } from '../../shared/ui/SelectField'
 import { TextField } from '../../shared/ui/TextField'
 import { categoryOptions, createService, servicesKey, updateService, type Service } from './api'
@@ -37,66 +37,52 @@ export function ServiceForm({ service }: { service?: Service }) {
   })
 
   const fieldErrors = save.error instanceof ApiError ? save.error.fieldErrors : {}
-  const hasFieldErrors = Object.keys(fieldErrors).length > 0
-
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    save.mutate()
-  }
 
   return (
-    // noValidate: the server validates, and its messages are shown next to the fields.
-    <form noValidate onSubmit={submit} className="mt-4 flex max-w-md flex-col gap-4">
-      {save.error && !hasFieldErrors && <ErrorMessage message={save.error.message} />}
-
-      <TextField
-        label="Code"
-        value={code}
-        onChange={(event) => setCode(event.target.value)}
-        errors={fieldErrors.code}
-      />
-      <TextField
-        label="Name"
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        errors={fieldErrors.name}
-      />
-      <SelectField
-        label="Category"
-        value={category}
-        onChange={(event) => setCategory(event.target.value)}
-        errors={fieldErrors.category}
-      >
-        <option value="">Choose…</option>
-        {categoryOptions.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </SelectField>
-      <TextField
-        label="Duration in minutes"
-        inputMode="numeric"
-        value={durationMinutes}
-        onChange={(event) => setDurationMinutes(event.target.value)}
-        errors={fieldErrors.durationMinutes}
-      />
-      <TextField
-        label="Price"
-        inputMode="decimal"
-        value={price}
-        onChange={(event) => setPrice(event.target.value)}
-        errors={fieldErrors.price}
-      />
-
-      <div className="flex items-center gap-4">
-        <Button type="submit" disabled={save.isPending}>
-          {save.isPending ? 'Saving…' : 'Save'}
-        </Button>
-        <Link to="/services" className="text-teal-700 underline">
-          Cancel
-        </Link>
-      </div>
-    </form>
+    <FormCard onSubmit={() => save.mutate()} error={save.error} isPending={save.isPending} cancelTo="/services">
+      <FieldGroup title="Service">
+        <TextField
+          label="Code"
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+          errors={fieldErrors.code}
+        />
+        <TextField
+          label="Name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          errors={fieldErrors.name}
+        />
+        <SelectField
+          label="Category"
+          value={category}
+          onChange={(event) => setCategory(event.target.value)}
+          errors={fieldErrors.category}
+        >
+          <option value="">Choose…</option>
+          {categoryOptions.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </SelectField>
+      </FieldGroup>
+      <FieldGroup title="Time and price">
+        <TextField
+          label="Duration in minutes"
+          inputMode="numeric"
+          value={durationMinutes}
+          onChange={(event) => setDurationMinutes(event.target.value)}
+          errors={fieldErrors.durationMinutes}
+        />
+        <TextField
+          label="Price"
+          inputMode="decimal"
+          value={price}
+          onChange={(event) => setPrice(event.target.value)}
+          errors={fieldErrors.price}
+        />
+      </FieldGroup>
+    </FormCard>
   )
 }

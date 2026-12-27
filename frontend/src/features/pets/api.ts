@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { apiRequest } from '../../shared/api/client'
+import { apiRequest, apiSend } from '../../shared/api/client'
+import type { AppointmentStatus } from '../appointments/api'
 
 export const speciesOptions = ['Dog', 'Cat', 'Other'] as const
 export const sexOptions = ['Male', 'Female', 'Unknown'] as const
@@ -19,6 +20,8 @@ export interface Pet {
   dateOfBirth: string
   coloring: string
   chipNumber: string | null
+  /** A deleted pet is only found by ID and cannot be changed. */
+  isDeleted: boolean
 }
 
 /** What a form sends. The server validates it, so a choice not yet made is sent as an empty text. */
@@ -60,10 +63,36 @@ export function usePet(id: string) {
   })
 }
 
+/** What the pet card shows about the visits of a pet. The server decides what counts and in which order. */
+export interface PetHistory {
+  appointments: {
+    id: string
+    startTime: string
+    veterinarianName: string
+    status: AppointmentStatus
+    diagnosis: string | null
+  }[]
+  weights: { appointmentId: string; startTime: string; weight: number }[]
+  vaccinations: { lineItemId: string; appointmentId: string; startTime: string; name: string; quantity: number }[]
+}
+
+export function usePetHistory(id: string) {
+  return useQuery({
+    queryKey: [...petsKey, 'history', id],
+    queryFn: ({ signal }) => apiRequest<PetHistory>(`/api/pets/${encodeURIComponent(id)}/history`, { signal }),
+    // Appointments change on other pages, so each visit of the card asks again.
+    gcTime: 0,
+  })
+}
+
 export function createPet(ownerId: string, pet: PetFields): Promise<Pet> {
   return apiRequest('/api/pets', { method: 'POST', body: { ownerId, ...pet } })
 }
 
 export function updatePet(id: string, pet: PetFields): Promise<Pet> {
   return apiRequest(`/api/pets/${encodeURIComponent(id)}`, { method: 'PUT', body: pet })
+}
+
+export function deletePet(id: string): Promise<Response> {
+  return apiSend(`/api/pets/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

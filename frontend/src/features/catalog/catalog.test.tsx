@@ -103,7 +103,7 @@ describe.each(priceLists)('$title', ({ path, title, noun, item, cells, fill, sen
     for (const text of [...cells, 'Active']) {
       expect(within(active).getByText(text)).toBeDefined()
     }
-    expect(within(screen.getByRole('row', { name: /Old one/ })).getByText('Deactivated')).toBeDefined()
+    expect(within(screen.getByRole('row', { name: /Old one/ })).getByText('Inactive')).toBeDefined()
   })
 
   it('says when the list is empty', async () => {
@@ -223,7 +223,7 @@ describe.each(priceLists)('$title', ({ path, title, noun, item, cells, fill, sen
     expect(requests.some((r) => r.method === 'POST')).toBe(false)
 
     await user.click(screen.getByRole('button', { name: 'Yes, deactivate' }))
-    expect(await screen.findByText('Deactivated')).toBeDefined()
+    expect(await screen.findByText('Inactive')).toBeDefined()
 
     await user.click(await screen.findByRole('button', { name: `Activate ${item.name}` }))
     expect(await screen.findByText('Active')).toBeDefined()

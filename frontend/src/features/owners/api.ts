@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { apiRequest } from '../../shared/api/client'
+import { apiRequest, apiSend } from '../../shared/api/client'
 
 export interface Owner {
   id: string
@@ -8,6 +8,8 @@ export interface Owner {
   email: string | null
   /** The address the owner signs in with, or null without a login. */
   loginEmail: string | null
+  /** A deleted owner is only found by ID and cannot be changed. */
+  isDeleted: boolean
 }
 
 export interface OwnerFields {
@@ -48,6 +50,11 @@ export function createOwner(owner: OwnerFields): Promise<Owner> {
 
 export function updateOwner(id: string, owner: OwnerFields): Promise<Owner> {
   return apiRequest(`/api/owners/${encodeURIComponent(id)}`, { method: 'PUT', body: owner })
+}
+
+/** Also deletes the pets of the owner. */
+export function deleteOwner(id: string): Promise<Response> {
+  return apiSend(`/api/owners/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
 export function createOwnerLogin(id: string, login: OwnerLogin): Promise<Owner> {

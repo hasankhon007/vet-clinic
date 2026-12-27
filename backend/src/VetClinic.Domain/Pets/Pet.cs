@@ -17,6 +17,7 @@ public sealed class Pet
         Sex sex,
         DateOnly dateOfBirth,
         string coloring,
+        DateOnly today,
         string? chipNumber = null)
     {
         if (ownerId == Guid.Empty)
@@ -26,7 +27,7 @@ public sealed class Pet
 
         Id = Guid.NewGuid();
         OwnerId = ownerId;
-        Update(name, species, breed, sex, dateOfBirth, coloring, chipNumber);
+        Update(name, species, breed, sex, dateOfBirth, coloring, chipNumber, today);
     }
 
     // Used by EF Core, so that stored values are not checked again when they are read.
@@ -59,7 +60,11 @@ public sealed class Pet
     /// <summary>Set when the pet is soft-deleted (BR-15).</summary>
     public DateTimeOffset? DeletedAt { get; private set; }
 
+    /// <summary>BR-21: a pet cannot be born later than today in the clinic time zone.</summary>
+    public static bool MayBeBornOn(DateOnly dateOfBirth, DateOnly today) => dateOfBirth <= today;
+
     /// <summary>Changes everything but the owner.</summary>
+    /// <param name="today">The current date in the clinic time zone.</param>
     [MemberNotNull(nameof(Name), nameof(Breed), nameof(Coloring))]
     public void Update(
         string name,
@@ -68,8 +73,10 @@ public sealed class Pet
         Sex sex,
         DateOnly dateOfBirth,
         string coloring,
-        string? chipNumber)
+        string? chipNumber,
+        DateOnly today)
     {
+        ThrowIfDeleted();
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(breed);
         ArgumentException.ThrowIfNullOrWhiteSpace(coloring);
@@ -83,6 +90,11 @@ public sealed class Pet
             throw new ArgumentOutOfRangeException(nameof(sex));
         }
 
+        if (!MayBeBornOn(dateOfBirth, today))
+        {
+            throw new ArgumentOutOfRangeException(nameof(dateOfBirth));
+        }
+
         Name = name.Trim();
         Species = species;
         Breed = breed.Trim();
@@ -90,5 +102,20 @@ public sealed class Pet
         DateOfBirth = dateOfBirth;
         Coloring = coloring.Trim();
         ChipNumber = Pets.ChipNumber.Normalize(chipNumber);
+    }
+
+    /// <summary>Deletes the pet for good. The record stays, so that past appointments can still be read (BR-15).</summary>
+    public void Delete(DateTimeOffset now)
+    {
+        ThrowIfDeleted();
+        DeletedAt = now.ToUniversalTime();
+    }
+
+    private void ThrowIfDeleted()
+    {
+        if (DeletedAt is not null)
+        {
+            throw new InvalidOperationException("A deleted pet cannot be changed.");
+        }
     }
 }

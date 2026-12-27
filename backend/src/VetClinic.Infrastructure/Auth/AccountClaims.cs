@@ -6,4 +6,5 @@ public static class AccountClaims
     public const string UserId = "sub";
     public const string Role = "role";
     public const string EmployeeId = "employee_id";
+    public const string OwnerId = "owner_id";
 }

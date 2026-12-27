@@ -1,11 +1,10 @@
 import type { ButtonHTMLAttributes } from 'react'
+import { buttonClass, type ButtonVariant } from './styles'
 
-export function Button({ type = 'button', ...props }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'>) {
-  return (
-    <button
-      {...props}
-      type={type}
-      className="rounded bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800 disabled:opacity-50"
-    />
-  )
+interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> {
+  variant?: ButtonVariant
+}
+
+export function Button({ type = 'button', variant = 'primary', ...props }: ButtonProps) {
+  return <button {...props} type={type} className={buttonClass(variant)} />
 }

@@ -1,3 +1,4 @@
+import { PageHeader } from '../../shared/ui/PageHeader'
 import { LoadedOwner } from '../owners/LoadedOwner'
 import { PetForm } from './PetForm'
 
@@ -5,11 +6,11 @@ import { PetForm } from './PetForm'
 export function NewPetPage() {
   return (
     <>
-      <h1 className="text-2xl font-semibold">New pet</h1>
+      <PageHeader title="New pet" />
       <LoadedOwner>
         {(owner) => (
           <>
-            <p className="mt-2 text-slate-600">Owner: {owner.fullName}</p>
+            <p className="mt-2 text-muted">Owner: {owner.fullName}</p>
             <PetForm key={owner.id} ownerId={owner.id} />
           </>
         )}

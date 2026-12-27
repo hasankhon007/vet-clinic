@@ -12,7 +12,7 @@ internal sealed class PetStore(AppDbContext dbContext) : IPetStore
     public async Task<IReadOnlyList<PetDetails>> SearchAsync(
         string? text, string? chipNumber, Guid? ownerId, CancellationToken cancellationToken)
     {
-        IQueryable<Pet> pets = dbContext.Pets;
+        var pets = dbContext.Pets.Where(pet => pet.DeletedAt == null);
         if (ownerId is not null)
         {
             pets = pets.Where(pet => pet.OwnerId == ownerId);
@@ -32,11 +32,18 @@ internal sealed class PetStore(AppDbContext dbContext) : IPetStore
     public Task<PetDetails?> FindDetailsAsync(Guid petId, CancellationToken cancellationToken) =>
         Details(dbContext.Pets.Where(pet => pet.Id == petId)).SingleOrDefaultAsync(cancellationToken);
 
-    public Task<Pet?> FindAsync(Guid petId, CancellationToken cancellationToken) =>
-        dbContext.Pets.SingleOrDefaultAsync(pet => pet.Id == petId, cancellationToken);
+    // The lock queries are not composed further, so that PostgreSQL gets the lock clause at their end.
+    public async Task<Pet?> LockAsync(Guid petId, CancellationToken cancellationToken) =>
+        (await dbContext.Pets
+            .FromSql($"""SELECT * FROM "Pets" WHERE "Id" = {petId} FOR UPDATE""")
+            .ToListAsync(cancellationToken))
+        .SingleOrDefault();
 
-    public Task<bool> OwnerExistsAsync(Guid ownerId, CancellationToken cancellationToken) =>
-        dbContext.Owners.AnyAsync(owner => owner.Id == ownerId, cancellationToken);
+    // Ordered, so that two requests that lock the same pets do not wait for each other.
+    public async Task<IReadOnlyList<Pet>> LockActiveOfOwnerAsync(Guid ownerId, CancellationToken cancellationToken) =>
+        await dbContext.Pets
+            .FromSql($"""SELECT * FROM "Pets" WHERE "OwnerId" = {ownerId} AND "DeletedAt" IS NULL ORDER BY "Id" FOR UPDATE""")
+            .ToListAsync(cancellationToken);
 
     public Task<bool> IsChipNumberInUseAsync(string chipNumber, Guid? exceptPetId, CancellationToken cancellationToken) =>
         dbContext.Pets.AnyAsync(
@@ -81,5 +88,6 @@ internal sealed class PetStore(AppDbContext dbContext) : IPetStore
             pet.Sex,
             pet.DateOfBirth,
             pet.Coloring,
-            pet.ChipNumber);
+            pet.ChipNumber,
+            pet.DeletedAt != null);
 }

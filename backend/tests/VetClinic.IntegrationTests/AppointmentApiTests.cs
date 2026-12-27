@@ -43,16 +43,18 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var created = (await response.Content.ReadFromJsonAsync<AppointmentResponse>(Cancellation))!;
-        Assert.Equal(
+        AppointmentAssert.Same(
             new AppointmentResponse(
                 created.Id, pet.Id, pet.Name, veterinarian, "Test Employee",
                 me.EmployeeId!.Value, "Seeded Administrator",
-                Slot, 45, Slot.AddMinutes(45), "Limping", "Scheduled"),
+                Slot, 45, Slot.AddMinutes(45), "Limping", null, null, null, null, "Scheduled", true, false,
+                [new("CheckedIn", false), new("Cancelled", true)], [], 0m, [], [], 0m, false),
             created);
         Assert.Equal(TimeSpan.Zero, created.StartTime.Offset);
         Assert.Equal($"/api/appointments/{created.Id}", response.Headers.Location?.OriginalString);
-        Assert.Equal(created, await GetAsync(admin, created.Id));
-        Assert.Equal(created, await GetAsync(vet, created.Id));
+        AppointmentAssert.Same(created, await GetAsync(admin, created.Id));
+        AppointmentAssert.Same(
+            created with { AvailableTransitions = [], CanBeRescheduled = false }, await GetAsync(vet, created.Id));
     }
 
     // BR-5
@@ -117,7 +119,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
 
         await AssertFieldErrorAsync(book, field);
         await AssertFieldErrorAsync(reschedule, field);
-        Assert.Equal(existing, await GetAsync(admin, existing.Id));
+        AppointmentAssert.Same(existing, await GetAsync(admin, existing.Id));
         Assert.Equal(1, await CountAsync(existing.VeterinarianId));
     }
 
@@ -157,7 +159,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
         var response = await RescheduleAsync(admin, existing.Id, Changes(request) with { DurationMinutes = null });
 
         await AssertFieldErrorAsync(response, "durationMinutes");
-        Assert.Equal(existing, await GetAsync(admin, existing.Id));
+        AppointmentAssert.Same(existing, await GetAsync(admin, existing.Id));
     }
 
     [Theory]
@@ -184,7 +186,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
 
         await AssertFieldErrorAsync(book, "veterinarianId");
         await AssertFieldErrorAsync(reschedule, "veterinarianId");
-        Assert.Equal(existing, await GetAsync(admin, existing.Id));
+        AppointmentAssert.Same(existing, await GetAsync(admin, existing.Id));
         Assert.Equal(0, await CountOfPetAsync(otherPet.Id));
     }
 
@@ -208,12 +210,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
     {
         using var admin = await fixedTime.CreateClientAsync(Role.Administrator);
         var request = await ValidRequestAsync();
-        // Deletion itself comes with increment 13.
-        await using (var scope = api.Factory.Services.CreateAsyncScope())
-        {
-            await Database(scope).Pets.Where(pet => pet.Id == request.PetId)
-                .ExecuteUpdateAsync(set => set.SetProperty(pet => pet.DeletedAt, Now), Cancellation);
-        }
+        (await admin.DeleteAsync($"/api/pets/{request.PetId}", Cancellation)).EnsureSuccessStatusCode();
 
         var response = await BookAsync(admin, request);
 
@@ -241,7 +238,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
 
         await AssertProblemAsync(book, HttpStatusCode.Conflict);
         await AssertProblemAsync(reschedule, HttpStatusCode.Conflict);
-        Assert.Equal(movable, await GetAsync(admin, movable.Id));
+        AppointmentAssert.Same(movable, await GetAsync(admin, movable.Id));
         Assert.Equal(2, await CountAsync(movable.VeterinarianId));
     }
 
@@ -330,8 +327,8 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
             EndTime = Slot.AddMinutes(35),
             Complaint = "Coughing",
         };
-        Assert.Equal(expected, await response.Content.ReadFromJsonAsync<AppointmentResponse>(Cancellation));
-        Assert.Equal(expected, await GetAsync(admin, created.Id));
+        AppointmentAssert.Same(expected, (await response.Content.ReadFromJsonAsync<AppointmentResponse>(Cancellation))!);
+        AppointmentAssert.Same(expected, await GetAsync(admin, created.Id));
     }
 
     [Fact]
@@ -359,7 +356,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
         var response = await RescheduleAsync(other, created.Id, Changes(request) with { Complaint = "Coughing" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(created with { Complaint = "Coughing" }, await GetAsync(admin, created.Id));
+        AppointmentAssert.Same(created with { Complaint = "Coughing" }, await GetAsync(admin, created.Id));
     }
 
     // A6
@@ -407,7 +404,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
         }
 
         Assert.Equal(status.ToString(), existing.Status);
-        Assert.Equal(existing, await GetAsync(admin, id));
+        AppointmentAssert.Same(existing, await GetAsync(admin, id));
     }
 
     // BR-20
@@ -425,7 +422,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
         await AssertProblemAsync(book, HttpStatusCode.Conflict);
         await AssertProblemAsync(reschedule, HttpStatusCode.Conflict);
         Assert.Equal(0, await CountAsync(deactivated.VeterinarianId.Value));
-        Assert.Equal(existing, await GetAsync(admin, existing.Id));
+        AppointmentAssert.Same(existing, await GetAsync(admin, existing.Id));
     }
 
     // BR-20
@@ -441,7 +438,7 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
             admin, existing.Id, Changes(request with { StartTime = Text(Slot.AddHours(1)) }));
 
         await AssertProblemAsync(response, HttpStatusCode.Conflict);
-        Assert.Equal(existing, await GetAsync(admin, existing.Id));
+        AppointmentAssert.Same(existing, await GetAsync(admin, existing.Id));
     }
 
     // BR-20: the request starts before the deactivation is committed, and must still see it.
@@ -505,8 +502,8 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
             RescheduleAsync(admin, secondBooked.Id, Changes(first)));
 
         Assert.All(responses, response => Assert.Equal(HttpStatusCode.Conflict, response.StatusCode));
-        Assert.Equal(firstBooked, await GetAsync(admin, firstBooked.Id));
-        Assert.Equal(secondBooked, await GetAsync(admin, secondBooked.Id));
+        AppointmentAssert.Same(firstBooked, await GetAsync(admin, firstBooked.Id));
+        AppointmentAssert.Same(secondBooked, await GetAsync(admin, secondBooked.Id));
     }
 
     [Fact]
@@ -540,15 +537,15 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
 
         Assert.Equal(expected, book.StatusCode);
         Assert.Equal(expected, reschedule.StatusCode);
-        Assert.Equal(existing, await GetAsync(admin, existing.Id));
+        AppointmentAssert.Same(existing, await GetAsync(admin, existing.Id));
         Assert.Equal(1, await CountAsync(existing.VeterinarianId));
     }
 
-    // BR-18
+    // BR-18, BR-19
     [Theory]
-    [InlineData(Role.PetOwner, HttpStatusCode.Forbidden)]
+    [InlineData(Role.PetOwner, HttpStatusCode.NotFound)]
     [InlineData(null, HttpStatusCode.Unauthorized)]
-    public async Task Appointment_is_read_by_staff_only(Role? role, HttpStatusCode expected)
+    public async Task Appointment_of_another_owner_is_hidden_from_pet_owners_and_anonymous_requests(Role? role, HttpStatusCode expected)
     {
         using var admin = await fixedTime.CreateClientAsync(Role.Administrator);
         var existing = await CreateAsync(admin, await ValidRequestAsync());
@@ -597,10 +594,11 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
         Assert.Equal(field, Assert.Single(problem.GetProperty("errors").EnumerateObject()).Name);
     }
 
+    // Reads pg_locks, because pg_stat_activity does not show connections opened after its first use in a transaction.
     private static async Task<bool> BlocksAnotherSessionAsync(AppDbContext dbContext) =>
         await dbContext.Database
             .SqlQuery<int>(
-                $"""SELECT count(*)::int AS "Value" FROM pg_stat_activity WHERE pg_backend_pid() = ANY (pg_blocking_pids(pid))""")
+                $"""SELECT count(*)::int AS "Value" FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid))""")
             .SingleAsync(Cancellation) > 0;
 
     /// <summary>A booking of a new pet with a new veterinarian for <see cref="Slot"/>.</summary>

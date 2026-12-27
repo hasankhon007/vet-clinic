@@ -7,8 +7,9 @@ namespace VetClinic.Application.Pets;
 internal static class PetInput
 {
     /// <summary>Adds a message for every invalid field.</summary>
+    /// <param name="today">The current date in the clinic time zone.</param>
     /// <returns>The fields to store, or null when there is any error.</returns>
-    public static CheckedPet? Check(PetFields input, Dictionary<string, string[]> errors)
+    public static CheckedPet? Check(PetFields input, DateOnly today, Dictionary<string, string[]> errors)
     {
         CheckText(input.Name, "name", "Name", Pet.MaxNameLength, errors);
         CheckText(input.Breed, "breed", "Breed", Pet.MaxBreedLength, errors);
@@ -20,6 +21,10 @@ internal static class PetInput
                 input.DateOfBirth, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var born))
         {
             errors["dateOfBirth"] = ["Enter the date of birth."];
+        }
+        else if (!Pet.MayBeBornOn(born, today))
+        {
+            errors["dateOfBirth"] = ["The date of birth cannot be in the future."];
         }
 
         var chipNumber = ChipNumber.Normalize(input.ChipNumber);

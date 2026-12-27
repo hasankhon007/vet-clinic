@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VetClinic.Domain.Users;
@@ -33,7 +35,7 @@ public class PetApiTests(ApiFixture api)
         Assert.Equal(
             new PetResponse(
                 created.Id, owner.Id, owner.FullName, "Rex", "Dog", "Beagle", "Male",
-                new DateOnly(2020, 5, 17), "Brown", chip),
+                new DateOnly(2020, 5, 17), "Brown", chip, false),
             created);
         Assert.Equal($"/api/pets/{created.Id}", response.Headers.Location?.OriginalString);
         Assert.Equal(created, await GetAsync(admin, created.Id));
@@ -78,6 +80,31 @@ public class PetApiTests(ApiFixture api)
         await AssertFieldErrorAsync(create, field);
         await AssertFieldErrorAsync(update, field);
         Assert.Equal([existing], await PetsOfAsync(admin, owner.Id));
+    }
+
+    // BR-21. 20:00 UTC on 7 January is already 01:00 on 8 January in Tashkent.
+    [Fact]
+    public async Task Date_of_birth_after_today_in_the_clinic_time_zone_returns_400_and_today_is_accepted()
+    {
+        await using var factory = api.Factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(
+            services => services.AddSingleton<TimeProvider>(
+                new FixedClock(new DateTimeOffset(2030, 1, 7, 20, 0, 0, TimeSpan.Zero)))));
+        using var signedIn = await api.CreateClientAsync(Role.Administrator);
+        using var admin = factory.CreateClient();
+        admin.DefaultRequestHeaders.Authorization = signedIn.DefaultRequestHeaders.Authorization;
+        var owner = await CreateOwnerAsync(admin);
+        var today = ValidRequest(owner.Id) with { DateOfBirth = "2030-01-08" };
+        var tomorrow = today with { DateOfBirth = "2030-01-09" };
+
+        var existing = await CreateAsync(admin, today);
+        var create = await admin.PostAsJsonAsync("/api/pets", tomorrow, Cancellation);
+        var update = await admin.PutAsJsonAsync($"/api/pets/{existing.Id}", Changes(tomorrow), Cancellation);
+
+        await AssertFieldErrorAsync(create, "dateOfBirth");
+        await AssertFieldErrorAsync(update, "dateOfBirth");
+        Assert.Equal([existing], await PetsOfAsync(admin, owner.Id));
+        var unchanged = await admin.PutAsJsonAsync($"/api/pets/{existing.Id}", Changes(today), Cancellation);
+        Assert.Equal(HttpStatusCode.OK, unchanged.StatusCode);
     }
 
     [Theory]
@@ -148,7 +175,7 @@ public class PetApiTests(ApiFixture api)
         var owner = await CreateOwnerAsync(admin);
         var chip = NewChipNumber();
         var deleted = await CreateAsync(admin, ValidRequest(owner.Id) with { ChipNumber = chip });
-        await MarkDeletedAsync(deleted.Id);
+        (await admin.DeleteAsync($"/api/pets/{deleted.Id}", Cancellation)).EnsureSuccessStatusCode();
 
         var response = await admin.PostAsJsonAsync(
             "/api/pets", ValidRequest(owner.Id) with { ChipNumber = chip }, Cancellation);
@@ -325,11 +352,12 @@ public class PetApiTests(ApiFixture api)
         Assert.Equal([existing], await PetsOfAsync(admin, owner.Id));
     }
 
-    // BR-18
+    // BR-18, BR-19
     [Theory]
-    [InlineData(Role.PetOwner, HttpStatusCode.Forbidden)]
-    [InlineData(null, HttpStatusCode.Unauthorized)]
-    public async Task Pets_are_read_by_staff_only(Role? role, HttpStatusCode expected)
+    [InlineData(Role.PetOwner, HttpStatusCode.OK, HttpStatusCode.NotFound)]
+    [InlineData(null, HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized)]
+    public async Task Pets_of_others_are_hidden_from_pet_owners_and_anonymous_requests(
+        Role? role, HttpStatusCode expectedList, HttpStatusCode expected)
     {
         using var admin = await api.CreateClientAsync(Role.Administrator);
         var owner = await CreateOwnerAsync(admin);
@@ -339,8 +367,13 @@ public class PetApiTests(ApiFixture api)
         var list = await client.GetAsync("/api/pets", Cancellation);
         var get = await client.GetAsync($"/api/pets/{existing.Id}", Cancellation);
 
-        Assert.Equal(expected, list.StatusCode);
+        Assert.Equal(expectedList, list.StatusCode);
         Assert.Equal(expected, get.StatusCode);
+        if (list.IsSuccessStatusCode)
+        {
+            var listed = await list.Content.ReadFromJsonAsync<List<PetResponse>>(Cancellation);
+            Assert.DoesNotContain(listed!, record => record.Id == existing.Id);
+        }
     }
 
     // Random, because the database is shared by the whole run and the number must be unique.
@@ -403,14 +436,5 @@ public class PetApiTests(ApiFixture api)
         await using var scope = api.Factory.Services.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         return await dbContext.Pets.CountAsync(pet => pet.ChipNumber == chipNumber, Cancellation);
-    }
-
-    // Deletion itself comes with increment 13.
-    private async Task MarkDeletedAsync(Guid petId)
-    {
-        await using var scope = api.Factory.Services.CreateAsyncScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        await dbContext.Pets.Where(pet => pet.Id == petId)
-            .ExecuteUpdateAsync(set => set.SetProperty(pet => pet.DeletedAt, DateTimeOffset.UnixEpoch), Cancellation);
     }
 }

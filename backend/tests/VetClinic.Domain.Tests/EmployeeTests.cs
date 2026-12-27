@@ -65,5 +65,18 @@ public class EmployeeTests
         Assert.Null(employee.Specialization);
     }
 
+    // BR-20
+    [Theory]
+    [InlineData(Role.Administrator)]
+    [InlineData(Role.Veterinarian)]
+    public void Deactivated_employee_is_no_longer_active(Role role)
+    {
+        var employee = new Employee("Ann Lee", Account(role));
+
+        employee.Deactivate();
+
+        Assert.False(employee.IsActive);
+    }
+
     private static User Account(Role role) => new("ann@example.com", "hash", role);
 }

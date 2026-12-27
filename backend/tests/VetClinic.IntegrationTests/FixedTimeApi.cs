@@ -20,9 +20,12 @@ public sealed class FixedTimeApi(ApiFixture api) : IAsyncDisposable
     /// A client that is signed in as the seeded account of this role. The token comes from the API with the real
     /// clock, because the expiry of a token is always checked against the real time.
     /// </summary>
-    public async Task<HttpClient> CreateClientAsync(Role role)
+    public Task<HttpClient> CreateClientAsync(Role role) => CreateClientAsync(ApiFixture.SeededEmail(role));
+
+    /// <summary>The same for any account that has the password of the fixture.</summary>
+    public async Task<HttpClient> CreateClientAsync(string email)
     {
-        using var signedIn = await api.CreateClientAsync(role);
+        using var signedIn = await api.SignedInAsync(api.CreateClient(), email);
         var client = CreateClient();
         client.DefaultRequestHeaders.Authorization = signedIn.DefaultRequestHeaders.Authorization;
         return client;

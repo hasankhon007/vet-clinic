@@ -46,6 +46,10 @@ export function createEmployee(employee: NewEmployee): Promise<Employee> {
   return apiRequest('/api/employees', { method: 'POST', body: employee })
 }
 
+export function deactivateEmployee(id: string): Promise<Employee> {
+  return apiRequest(`/api/employees/${encodeURIComponent(id)}/deactivate`, { method: 'POST' })
+}
+
 export function updateEmployee(id: string, changes: EmployeeChanges): Promise<Employee> {
   return apiRequest(`/api/employees/${encodeURIComponent(id)}`, { method: 'PUT', body: changes })
 }

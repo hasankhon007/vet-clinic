@@ -1,7 +1,7 @@
 import { useParams } from 'react-router'
-import { Button } from '../../shared/ui/Button'
-import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { ErrorState } from '../../shared/ui/ErrorState'
 import { LoadingState } from '../../shared/ui/LoadingState'
+import { PageHeader } from '../../shared/ui/PageHeader'
 import { useEmployee } from './api'
 import { EmployeeForm } from './EmployeeForm'
 
@@ -11,14 +11,11 @@ export function EditEmployeePage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Edit employee</h1>
+      <PageHeader title="Edit employee" />
       {employee.data ? (
         <EmployeeForm key={employee.data.id} employee={employee.data} />
       ) : employee.error ? (
-        <div className="mt-4 flex flex-col items-start gap-2">
-          <ErrorMessage message={employee.error.message} />
-          <Button onClick={() => void employee.refetch()}>Try again</Button>
-        </div>
+        <ErrorState error={employee.error} onRetry={() => void employee.refetch()} />
       ) : (
         <LoadingState />
       )}

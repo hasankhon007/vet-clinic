@@ -17,6 +17,6 @@ public sealed class CreateOwnerHandler(IOwnerStore owners)
         var owner = new Owner(input.FullName!, phone, input.Email);
         await owners.AddAsync(owner, cancellationToken);
 
-        return new OwnerDetails(owner.Id, owner.FullName, owner.Phone, owner.Email, LoginEmail: null);
+        return new OwnerDetails(owner.Id, owner.FullName, owner.Phone, owner.Email, LoginEmail: null, IsDeleted: false);
     }
 }

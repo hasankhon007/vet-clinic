@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { startSession } from '../../shared/api/session'
 import { fakeApi, json, problem } from '../../test/fakeApi'
 import { renderApp } from '../../test/renderApp'
-import type { Pet } from './api'
+import type { Pet, PetHistory } from './api'
 
 const owner = {
   id: 'owner-1',
@@ -11,6 +11,7 @@ const owner = {
   phone: '+998901234567',
   email: null,
   loginEmail: null,
+  isDeleted: false,
 }
 
 const rex: Pet = {
@@ -24,13 +25,17 @@ const rex: Pet = {
   dateOfBirth: '2020-05-17',
   coloring: 'Brown',
   chipNumber: '981000000000001',
+  isDeleted: false,
 }
+
+const noHistory: PetHistory = { appointments: [], weights: [], vaccinations: [] }
 
 type Routes = Parameters<typeof fakeApi>[0]
 
 function signedInAs(role: string, routes: Routes = {}) {
   return fakeApi({
-    'GET /api/auth/me': () => json({ id: 'user-1', email: 'me@vetclinic.local', role, employeeId: 'employee-9' }),
+    'GET /api/auth/me': () => json({ id: 'user-1', email: 'me@vetclinic.local', role, employeeId: 'employee-9', timeZone: 'Asia/Tashkent' }),
+    'GET /api/pets/pet-1/history': () => json(noHistory),
     ...routes,
   })
 }
@@ -231,5 +236,203 @@ describe('pet pages for a veterinarian', () => {
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeDefined()
     expect(api.requests.some((r) => r.path.startsWith('/api/pets'))).toBe(false)
+  })
+})
+
+describe('pet deletion', () => {
+  // AC-13
+  it('deletes the pet only after a confirmation, after which it is marked and gone from the list', async () => {
+    let stored = rex
+    const api = signedInAs('Administrator', {
+      'GET /api/pets': () => json(stored.isDeleted ? [] : [stored]),
+      'GET /api/pets/pet-1': () => json(stored),
+      'DELETE /api/pets/pet-1': () => {
+        stored = { ...rex, isDeleted: true }
+        return new Response(null, { status: 204 })
+      },
+    })
+    const { user } = renderApp('/pets/pet-1')
+    const deletions = () => api.requests.filter((r) => r.method === 'DELETE')
+
+    await user.click(await screen.findByRole('button', { name: 'Delete pet' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Delete pet' }))
+    expect(dialog.getByText(/^Rex will leave .* This cannot be undone\.$/)).toBeDefined()
+    await user.click(dialog.getByRole('button', { name: 'Back' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(deletions()).toHaveLength(0)
+
+    await user.click(screen.getByRole('button', { name: 'Delete pet' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete pet' }))
+
+    expect(await screen.findByText('This pet is deleted.')).toBeDefined()
+    expect(deletions()).toHaveLength(1)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete pet' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull()
+
+    await user.click(screen.getByRole('link', { name: 'Pets' }))
+    expect(await screen.findByText('There are no pets yet.')).toBeDefined()
+  })
+
+  // BR-16
+  it('shows why the pet cannot be deleted and keeps it', async () => {
+    const refused = 'The pet has an appointment that is not closed or cancelled, and cannot be deleted.'
+    signedInAs('Administrator', {
+      'GET /api/pets/pet-1': () => json(rex),
+      'DELETE /api/pets/pet-1': () => problem(409, { detail: refused }),
+    })
+    const { user } = renderApp('/pets/pet-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Delete pet' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.click(dialog.getByRole('button', { name: 'Delete pet' }))
+
+    expect((await dialog.findByRole('alert')).textContent).toBe(refused)
+    await user.click(dialog.getByRole('button', { name: 'Back' }))
+    expect(screen.getByRole('link', { name: 'Edit' })).toBeDefined()
+    expect(screen.queryByText('This pet is deleted.')).toBeNull()
+  })
+
+  // BR-18
+  it('is not offered to a veterinarian', async () => {
+    signedInAs('Veterinarian', { 'GET /api/pets/pet-1': () => json(rex) })
+    renderApp('/pets/pet-1')
+
+    expect(await screen.findByRole('heading', { name: 'Rex' })).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Delete pet' })).toBeNull()
+  })
+})
+
+describe('pet card history', () => {
+  // 19:30 UTC is already the next day in the clinic.
+  const history: PetHistory = {
+    appointments: [
+      {
+        id: 'appointment-2',
+        startTime: '2026-03-10T19:30:00Z',
+        veterinarianName: 'Vera Vet',
+        status: 'InProgress',
+        diagnosis: null,
+      },
+      {
+        id: 'appointment-1',
+        startTime: '2026-01-05T04:00:00Z',
+        veterinarianName: 'Victor Vet',
+        status: 'Closed',
+        diagnosis: 'Otitis',
+      },
+    ],
+    weights: [
+      { appointmentId: 'appointment-1', startTime: '2026-01-05T04:00:00Z', weight: 4.25 },
+      { appointmentId: 'appointment-2', startTime: '2026-03-10T19:30:00Z', weight: 4.5 },
+    ],
+    vaccinations: [
+      {
+        lineItemId: 'item-1',
+        appointmentId: 'appointment-1',
+        startTime: '2026-01-05T04:00:00Z',
+        name: 'Rabies',
+        quantity: 1,
+      },
+    ],
+  }
+
+  async function rowsOf(title: string) {
+    const table = await screen.findByRole('table', { name: title })
+    return within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))
+  }
+
+  // BR-7
+  it.each(['Administrator', 'Veterinarian'])(
+    'shows a %s the appointments, weights and vaccinations with links to the appointments',
+    async (role) => {
+      signedInAs(role, {
+        'GET /api/pets/pet-1': () => json(rex),
+        'GET /api/pets/pet-1/history': () => json(history),
+      })
+      renderApp('/pets/pet-1')
+
+      expect(await rowsOf('Appointments')).toEqual([
+        ['11 Mar 2026, 00:30', 'Vera Vet', 'In progress', ''],
+        ['5 Jan 2026, 09:00', 'Victor Vet', 'Closed', 'Otitis'],
+      ])
+      expect(await rowsOf('Weight history')).toEqual([
+        ['11 Mar 2026, 00:30', '4.5 kg'],
+        ['5 Jan 2026, 09:00', '4.25 kg'],
+      ])
+      expect(await rowsOf('Vaccinations')).toEqual([['5 Jan 2026, 09:00', 'Rabies', '1']])
+      const link = within(screen.getByRole('table', { name: 'Vaccinations' })).getByRole('link')
+      expect(link.getAttribute('href')).toBe('/appointments/appointment-1')
+    },
+  )
+
+  it('says in each section that there is nothing yet', async () => {
+    signedInAs('Veterinarian', { 'GET /api/pets/pet-1': () => json(rex) })
+    renderApp('/pets/pet-1')
+
+    expect(await screen.findByText('This pet has no appointments yet.')).toBeDefined()
+    expect(screen.getByText('No weight has been recorded.')).toBeDefined()
+    expect(screen.getByText('No vaccinations have been recorded.')).toBeDefined()
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('shows the message of a failure and can try again, with the pet still shown', async () => {
+    let allowed = false
+    signedInAs('Administrator', {
+      'GET /api/pets/pet-1': () => json(rex),
+      'GET /api/pets/pet-1/history': () => (allowed ? json(history) : problem(403, { detail: 'Refused.' })),
+    })
+    const { user } = renderApp('/pets/pet-1')
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Refused.')
+    expect(screen.getByRole('heading', { name: 'Rex' })).toBeDefined()
+    allowed = true
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await rowsOf('Appointments')).toHaveLength(2)
+  })
+
+  // AC-13, BR-15
+  it('opens the card of a deleted pet from its appointment, marked as deleted', async () => {
+    signedInAs('Veterinarian', {
+      'GET /api/appointments/appointment-1': () =>
+        json({
+          id: 'appointment-1',
+          petId: 'pet-1',
+          petName: 'Rex',
+          veterinarianId: 'employee-9',
+          veterinarianName: 'Victor Vet',
+          administratorName: 'Ada Admin',
+          startTime: '2026-01-05T04:00:00Z',
+          endTime: '2026-01-05T04:30:00Z',
+          durationMinutes: 30,
+          complaint: 'Scratching',
+          weight: 4.25,
+          anamnesis: null,
+          examinationNotes: null,
+          diagnosis: 'Otitis',
+          status: 'Closed',
+          canBeRescheduled: false,
+          canEditMedicalRecord: false,
+          canRecordPayment: false,
+          availableTransitions: [],
+          lineItems: [],
+          prescriptions: [],
+          payments: [],
+          total: 0,
+          balance: 0,
+        }),
+      'GET /api/pets/pet-1': () => json({ ...rex, isDeleted: true }),
+      'GET /api/pets/pet-1/history': () => json(history),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.click(await screen.findByRole('link', { name: 'Rex' }))
+
+    expect(await screen.findByText('This pet is deleted.')).toBeDefined()
+    expect(await rowsOf('Appointments')).toHaveLength(2)
   })
 })

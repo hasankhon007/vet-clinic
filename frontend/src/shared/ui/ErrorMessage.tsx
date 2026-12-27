@@ -1,6 +1,6 @@
 export function ErrorMessage({ message }: { message: string }) {
   return (
-    <p role="alert" className="rounded border border-red-300 bg-red-50 px-3 py-2 text-red-800">
+    <p role="alert" className="rounded-control border border-danger/40 bg-danger-soft px-3 py-2 text-danger-strong">
       {message}
     </p>
   )

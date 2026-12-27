@@ -68,6 +68,10 @@ public class AppointmentStateMachineTests
         }
     }
 
+    [Fact]
+    public void Only_Closed_and_Cancelled_are_terminal() =>
+        Assert.Equal([Closed, Cancelled], AppointmentStateMachine.TerminalStatuses);
+
     [Theory]
     [MemberData(nameof(EdgeNames))]
     public void Listed_edge_is_allowed_for_its_actor_when_its_guards_are_met(string name)

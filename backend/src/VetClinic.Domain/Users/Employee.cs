@@ -47,6 +47,9 @@ public sealed class Employee
 
     public static bool MayHaveSpecialization(Role role) => role == Role.Veterinarian;
 
+    /// <summary>Stops the employee from signing in and being assigned (BR-20). There is no way back (A2).</summary>
+    public void Deactivate() => IsActive = false;
+
     /// <summary>
     /// Changes what may be edited after creation. The role, the account and the active flag stay as they are.
     /// </summary>

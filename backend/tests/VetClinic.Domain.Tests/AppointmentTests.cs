@@ -1,4 +1,5 @@
 using VetClinic.Domain.Appointments;
+using VetClinic.Domain.Users;
 
 namespace VetClinic.Domain.Tests;
 
@@ -73,6 +74,28 @@ public class AppointmentTests
             () => appointment.Reschedule(VeterinarianId, Now.AddHours(2), 60, "Limping", later));
     }
 
+    // BR-1
+    [Fact]
+    public void Status_changes_only_when_the_state_machine_allows_it()
+    {
+        var appointment = Book(Now.AddHours(1));
+        var administrator = new TransitionActor(Role.Administrator, AdministratorId);
+        var veterinarian = new TransitionActor(Role.Veterinarian, VeterinarianId);
+        var facts = new TransitionFacts(null, 0, 0, 0m);
+
+        var forbidden = appointment.ChangeStatus(AppointmentStatus.CheckedIn, veterinarian, null, facts);
+        var unlisted = appointment.ChangeStatus(AppointmentStatus.Closed, administrator, null, facts);
+
+        Assert.Equal(TransitionOutcome.Forbidden, forbidden.Outcome);
+        Assert.Equal(TransitionOutcome.NotListed, unlisted.Outcome);
+        Assert.Equal(AppointmentStatus.Scheduled, appointment.Status);
+
+        var allowed = appointment.ChangeStatus(AppointmentStatus.CheckedIn, administrator, null, facts);
+
+        Assert.Equal(TransitionOutcome.Allowed, allowed.Outcome);
+        Assert.Equal(AppointmentStatus.CheckedIn, appointment.Status);
+    }
+
     [Theory]
     [InlineData(1, 0, "Coughing")]
     [InlineData(1, 30, " ")]
@@ -85,6 +108,71 @@ public class AppointmentTests
             Guid.NewGuid(), Now.AddHours(startsInHours), minutes, complaint, Now));
         Assert.Equal((VeterinarianId, Now.AddHours(2), 30, "Limping"),
             (appointment.VeterinarianId, appointment.StartTime, appointment.DurationMinutes, appointment.Complaint));
+    }
+
+    // BR-6
+    [Fact]
+    public void Only_the_assigned_veterinarian_may_change_the_medical_record_and_only_in_progress()
+    {
+        foreach (var status in Enum.GetValues<AppointmentStatus>())
+        {
+            Assert.Equal(
+                status == AppointmentStatus.InProgress ? MedicalRecordAccess.Allowed : MedicalRecordAccess.NotInProgress,
+                Check(status, new(Role.Veterinarian, VeterinarianId)));
+            Assert.Equal(MedicalRecordAccess.NotAssigned, Check(status, new(Role.Veterinarian, Guid.NewGuid())));
+            Assert.Equal(MedicalRecordAccess.NotAssigned, Check(status, new(Role.Administrator, AdministratorId)));
+            Assert.Equal(MedicalRecordAccess.NotAssigned, Check(status, new(Role.Administrator, VeterinarianId)));
+            Assert.Equal(MedicalRecordAccess.NotAssigned, Check(status, new(Role.PetOwner, null)));
+        }
+
+        static MedicalRecordAccess Check(AppointmentStatus status, TransitionActor actor) =>
+            Appointment.CheckMedicalRecordAccess(status, VeterinarianId, actor);
+    }
+
+    [Fact]
+    public void Medical_fields_are_trimmed_and_replaced_and_blank_ones_become_empty()
+    {
+        var appointment = InProgress();
+
+        appointment.UpdateMedicalRecord(Veterinarian, 4.25m, " Limps ", " Swollen paw ", " Sprain ");
+
+        Assert.Equal((4.25m, "Limps", "Swollen paw", "Sprain"), MedicalFields(appointment));
+
+        appointment.UpdateMedicalRecord(Veterinarian, null, null, " ", "Fracture");
+
+        Assert.Equal((null, null, null, "Fracture"), MedicalFields(appointment));
+    }
+
+    [Fact]
+    public void Refused_or_invalid_medical_record_changes_nothing()
+    {
+        var scheduled = Book(Now.AddHours(1));
+        var inProgress = InProgress();
+        var other = new TransitionActor(Role.Veterinarian, Guid.NewGuid());
+
+        Assert.Throws<InvalidOperationException>(
+            () => scheduled.UpdateMedicalRecord(Veterinarian, 4m, "Limps", "Swollen paw", "Sprain"));
+        Assert.Throws<InvalidOperationException>(
+            () => inProgress.UpdateMedicalRecord(other, 4m, "Limps", "Swollen paw", "Sprain"));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => inProgress.UpdateMedicalRecord(Veterinarian, 0m, "Limps", "Swollen paw", "Sprain"));
+        Assert.Equal((null, null, null, null), MedicalFields(scheduled));
+        Assert.Equal((null, null, null, null), MedicalFields(inProgress));
+    }
+
+    private static TransitionActor Veterinarian => new(Role.Veterinarian, VeterinarianId);
+
+    private static (decimal?, string?, string?, string?) MedicalFields(Appointment appointment) =>
+        (appointment.Weight, appointment.Anamnesis, appointment.ExaminationNotes, appointment.Diagnosis);
+
+    private static Appointment InProgress()
+    {
+        var appointment = Book(Now.AddHours(1));
+        var facts = new TransitionFacts(null, 0, 0, 0m);
+        appointment.ChangeStatus(
+            AppointmentStatus.CheckedIn, new TransitionActor(Role.Administrator, AdministratorId), null, facts);
+        appointment.ChangeStatus(AppointmentStatus.InProgress, Veterinarian, null, facts);
+        return appointment;
     }
 
     private static Appointment Book(DateTimeOffset start) =>

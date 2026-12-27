@@ -7,7 +7,8 @@ public static class PetEndpoints
 {
     public static IEndpointRouteBuilder MapPetEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var reads = endpoints.MapGroup("/api/pets").RequireAuthorization(Policies.Staff);
+        // Also for pet owners, whom the handlers limit to their own records (BR-19).
+        var reads = endpoints.MapGroup("/api/pets").RequireAuthorization(Policies.AnyRole);
         var writes = endpoints.MapGroup("/api/pets").RequireAuthorization(Policies.Administrator);
 
         reads.MapGet("/", async (
@@ -18,6 +19,10 @@ public static class PetEndpoints
         });
 
         reads.MapGet("/{id:guid}", async (Guid id, GetPetHandler handler, CancellationToken cancellationToken) =>
+            TypedResults.Ok(ToResponse(await handler.HandleAsync(id, cancellationToken))));
+
+        reads.MapGet("/{id:guid}/history", async (
+            Guid id, GetPetHistoryHandler handler, CancellationToken cancellationToken) =>
             TypedResults.Ok(ToResponse(await handler.HandleAsync(id, cancellationToken))));
 
         writes.MapPost("/", async (
@@ -49,8 +54,32 @@ public static class PetEndpoints
             return TypedResults.Ok(ToResponse(await handler.HandleAsync(id, fields, cancellationToken)));
         });
 
+        writes.MapDelete("/{id:guid}", async (
+            Guid id, DeletePetHandler handler, CancellationToken cancellationToken) =>
+        {
+            await handler.HandleAsync(id, cancellationToken);
+            return TypedResults.NoContent();
+        });
+
         return endpoints;
     }
+
+    private static PetHistoryResponse ToResponse(PetHistory history) => new(
+        [.. history.Appointments.Select(appointment => new PetHistoryAppointmentResponse(
+            appointment.Id,
+            appointment.StartTime,
+            appointment.VeterinarianId,
+            appointment.VeterinarianName,
+            appointment.Status.ToString(),
+            appointment.Diagnosis))],
+        [.. history.Weights.Select(weight => new PetHistoryWeightResponse(
+            weight.AppointmentId, weight.StartTime, weight.Weight))],
+        [.. history.Vaccinations.Select(vaccination => new PetHistoryVaccinationResponse(
+            vaccination.LineItemId,
+            vaccination.AppointmentId,
+            vaccination.StartTime,
+            vaccination.Name,
+            vaccination.Quantity))]);
 
     private static PetResponse ToResponse(PetDetails pet) => new(
         pet.Id,
@@ -62,5 +91,6 @@ public static class PetEndpoints
         pet.Sex.ToString(),
         pet.DateOfBirth,
         pet.Coloring,
-        pet.ChipNumber);
+        pet.ChipNumber,
+        pet.IsDeleted);
 }

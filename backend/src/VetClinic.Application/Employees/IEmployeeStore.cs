@@ -20,6 +20,12 @@ public interface IEmployeeStore
     /// </summary>
     Task<IReadOnlyList<Employee>> LockAsync(Guid[] employeeIds, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// All active administrators, with their rows locked until the transaction ends. To be called inside
+    /// <see cref="Transactions.ITransactionRunner"/>.
+    /// </summary>
+    Task<IReadOnlyList<Employee>> LockActiveAdministratorsAsync(CancellationToken cancellationToken);
+
     /// <param name="email">The address in its stored form.</param>
     Task<bool> IsEmailInUseAsync(string email, CancellationToken cancellationToken);
 

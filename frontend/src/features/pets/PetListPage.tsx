@@ -1,8 +1,10 @@
 import { useSearchParams } from 'react-router'
-import { Button } from '../../shared/ui/Button'
-import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { EmptyState } from '../../shared/ui/EmptyState'
+import { ErrorState } from '../../shared/ui/ErrorState'
 import { LoadingState } from '../../shared/ui/LoadingState'
+import { PageHeader } from '../../shared/ui/PageHeader'
 import { SearchForm } from '../../shared/ui/SearchForm'
+import { panelClass } from '../../shared/ui/styles'
 import { usePetSearch } from './api'
 import { PetTable } from './PetTable'
 
@@ -14,10 +16,9 @@ export function PetListPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Pets</h1>
+      <PageHeader title="Pets" />
 
       <SearchForm
-        key={search}
         label="Name, or full chip number"
         search={search}
         onSearch={(text) => {
@@ -30,16 +31,17 @@ export function PetListPage() {
       />
 
       {pets.isPending && <LoadingState />}
-      {pets.error && (
-        <div className="mt-4 flex flex-col items-start gap-2">
-          <ErrorMessage message={pets.error.message} />
-          <Button onClick={() => void pets.refetch()}>Try again</Button>
+      {pets.error && <ErrorState error={pets.error} onRetry={() => void pets.refetch()} />}
+      {pets.data?.length === 0 && (
+        <div className={`mt-4 px-panel ${panelClass}`}>
+          <EmptyState message={search ? `No pets match “${search}”.` : 'There are no pets yet.'} />
         </div>
       )}
-      {pets.data?.length === 0 && (
-        <p className="mt-4 text-slate-600">{search ? `No pets match “${search}”.` : 'There are no pets yet.'}</p>
+      {pets.data && pets.data.length > 0 && (
+        <div className={`mt-4 ${panelClass}`}>
+          <PetTable pets={pets.data} showOwner />
+        </div>
       )}
-      {pets.data && pets.data.length > 0 && <PetTable pets={pets.data} showOwner />}
     </>
   )
 }

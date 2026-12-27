@@ -13,5 +13,5 @@ export function ApiStatus() {
 
   const status = health.isPending ? 'checking' : health.isError ? 'offline' : 'online'
 
-  return <p className="text-sm text-slate-500">API status: {status}</p>
+  return <p className="text-small text-muted">API status: {status}</p>
 }

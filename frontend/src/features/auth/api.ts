@@ -8,6 +8,8 @@ export interface CurrentUser {
   email: string
   role: Role
   employeeId: string | null
+  /** IANA ID of the clinic time zone. */
+  timeZone: string
 }
 
 export interface Credentials {
@@ -31,4 +33,14 @@ export function useCurrentUser(enabled = true) {
     queryFn: ({ signal }) => apiRequest<CurrentUser>('/api/auth/me', { signal }),
     enabled,
   })
+}
+
+/** The time zone in which times are shown and entered. For components under the protected routes. */
+export function useClinicTimeZone(): string {
+  const { data: user } = useCurrentUser()
+  if (!user) {
+    throw new Error('There is no signed-in user.')
+  }
+
+  return user.timeZone
 }

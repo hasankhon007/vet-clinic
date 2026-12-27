@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { useParams } from 'react-router'
-import { Button } from '../../shared/ui/Button'
-import { ErrorMessage } from '../../shared/ui/ErrorMessage'
+import { ErrorState } from '../../shared/ui/ErrorState'
 import { LoadingState } from '../../shared/ui/LoadingState'
 import { useOwner, type Owner } from './api'
 
@@ -15,10 +14,7 @@ export function LoadedOwner({ children }: { children: (owner: Owner) => ReactNod
   }
 
   return owner.error ? (
-    <div className="mt-4 flex flex-col items-start gap-2">
-      <ErrorMessage message={owner.error.message} />
-      <Button onClick={() => void owner.refetch()}>Try again</Button>
-    </div>
+    <ErrorState error={owner.error} onRetry={() => void owner.refetch()} />
   ) : (
     <LoadingState />
   )

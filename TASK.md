@@ -95,11 +95,12 @@ Any transition not in this table is rejected. `Closed` and `Cancelled` are termi
 
 - **BR-6** Medical fields, line items and prescriptions can be changed only while the appointment is `InProgress`, and only by the assigned veterinarian.
 - **BR-7** The pet card shows vaccinations as the line items whose service category is vaccination, and weight history from appointment weights.
+- **BR-22** A prescription keeps the medication name and dosage form it was written with. Later medication changes do not affect it.
 
 **Money**
 
 - **BR-8** Total = sum of quantity × unit price over all line items. Balance = total − sum of payments. The backend calculates both.
-- **BR-9** The unit price is copied from the price list when the item is added. Later price list changes do not affect existing items.
+- **BR-9** The name and unit price are copied from the price list when the item is added. Later price list changes do not affect existing items.
 - **BR-10** Quantity is greater than zero and may have up to two decimal places. Each line amount is rounded half up to two decimal places. Money is stored as a decimal with two places, in one currency.
 - **BR-11** Payments are accepted only in `Ready`, must be greater than zero and cannot exceed the balance.
 - **BR-12** After a rollback to `InProgress`, a line item change that would make the total lower than the amount already paid is rejected.

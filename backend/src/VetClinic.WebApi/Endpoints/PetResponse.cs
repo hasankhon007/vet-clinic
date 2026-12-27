@@ -10,4 +10,5 @@ public sealed record PetResponse(
     string Sex,
     DateOnly DateOfBirth,
     string Coloring,
-    string? ChipNumber);
+    string? ChipNumber,
+    bool IsDeleted);

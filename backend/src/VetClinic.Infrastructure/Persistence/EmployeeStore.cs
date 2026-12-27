@@ -36,6 +36,16 @@ internal sealed class EmployeeStore(AppDbContext dbContext) : IEmployeeStore
             .FromSql($"""SELECT * FROM "Employees" WHERE "Id" = ANY ({employeeIds}) ORDER BY "Id" FOR UPDATE""")
             .ToListAsync(cancellationToken);
 
+    // Ordered like LockAsync. After waiting for a lock, PostgreSQL checks the row again, so an administrator who was
+    // deactivated meanwhile is left out.
+    public async Task<IReadOnlyList<Employee>> LockActiveAdministratorsAsync(CancellationToken cancellationToken) =>
+        await dbContext.Employees
+            .FromSql($"""
+                SELECT * FROM "Employees" WHERE "Role" = {nameof(Role.Administrator)} AND "IsActive"
+                ORDER BY "Id" FOR UPDATE
+                """)
+            .ToListAsync(cancellationToken);
+
     public Task<bool> IsEmailInUseAsync(string email, CancellationToken cancellationToken) =>
         dbContext.Users.AnyAsync(user => user.Email == email, cancellationToken);
 
