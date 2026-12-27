@@ -7,7 +7,8 @@ public static class PetEndpoints
 {
     public static IEndpointRouteBuilder MapPetEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var reads = endpoints.MapGroup("/api/pets").RequireAuthorization(Policies.Staff);
+        // Also for pet owners, whom the handlers limit to their own records (BR-19).
+        var reads = endpoints.MapGroup("/api/pets").RequireAuthorization(Policies.AnyRole);
         var writes = endpoints.MapGroup("/api/pets").RequireAuthorization(Policies.Administrator);
 
         reads.MapGet("/", async (

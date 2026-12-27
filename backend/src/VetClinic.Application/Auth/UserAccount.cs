@@ -10,6 +10,7 @@ public sealed record UserAccount(
     Role Role,
     Guid? EmployeeId,
     bool IsEmployeeActive,
+    Guid? OwnerId,
     bool IsOwnerDeleted)
 {
     /// <summary>

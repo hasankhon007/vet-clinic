@@ -25,6 +25,7 @@ internal sealed class UserAccounts(AppDbContext dbContext) : IUserAccounts
              user.Role,
              employee == null ? null : employee.Id,
              employee != null && employee.IsActive,
+             owner == null ? null : owner.Id,
              owner != null && owner.DeletedAt != null))
         .SingleOrDefaultAsync(cancellationToken);
 }

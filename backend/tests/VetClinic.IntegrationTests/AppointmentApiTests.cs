@@ -53,7 +53,8 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
         Assert.Equal(TimeSpan.Zero, created.StartTime.Offset);
         Assert.Equal($"/api/appointments/{created.Id}", response.Headers.Location?.OriginalString);
         AppointmentAssert.Same(created, await GetAsync(admin, created.Id));
-        AppointmentAssert.Same(created with { AvailableTransitions = [] }, await GetAsync(vet, created.Id));
+        AppointmentAssert.Same(
+            created with { AvailableTransitions = [], CanBeRescheduled = false }, await GetAsync(vet, created.Id));
     }
 
     // BR-5
@@ -540,11 +541,11 @@ public class AppointmentApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClas
         Assert.Equal(1, await CountAsync(existing.VeterinarianId));
     }
 
-    // BR-18
+    // BR-18, BR-19
     [Theory]
-    [InlineData(Role.PetOwner, HttpStatusCode.Forbidden)]
+    [InlineData(Role.PetOwner, HttpStatusCode.NotFound)]
     [InlineData(null, HttpStatusCode.Unauthorized)]
-    public async Task Appointment_is_read_by_staff_only(Role? role, HttpStatusCode expected)
+    public async Task Appointment_of_another_owner_is_hidden_from_pet_owners_and_anonymous_requests(Role? role, HttpStatusCode expected)
     {
         using var admin = await fixedTime.CreateClientAsync(Role.Administrator);
         var existing = await CreateAsync(admin, await ValidRequestAsync());

@@ -201,11 +201,11 @@ public class PetHistoryApiTests(ApiFixture api, FixedTimeApi fixedTime) : IClass
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    // BR-18: owners get their own history only from increment 19 on.
+    // BR-18, BR-19
     [Theory]
     [InlineData(null, HttpStatusCode.Unauthorized)]
-    [InlineData(Role.PetOwner, HttpStatusCode.Forbidden)]
-    public async Task History_is_read_by_staff_only(Role? role, HttpStatusCode expected)
+    [InlineData(Role.PetOwner, HttpStatusCode.NotFound)]
+    public async Task History_of_another_owners_pet_is_hidden_from_pet_owners_and_anonymous_requests(Role? role, HttpStatusCode expected)
     {
         using var client = role is { } signedIn ? await SignedInAsync(signedIn) : fixedTime.CreateClient();
         var petId = (await api.CreatePetAsync()).Id;

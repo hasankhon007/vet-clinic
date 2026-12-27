@@ -11,4 +11,7 @@ public interface ICurrentUser
 
     /// <summary>Set for administrators and veterinarians.</summary>
     Guid? EmployeeId { get; }
+
+    /// <summary>The owner record linked to a pet owner account.</summary>
+    Guid? OwnerId { get; }
 }

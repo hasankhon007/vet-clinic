@@ -54,6 +54,11 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
             appointments = appointments.Where(appointment => appointment.PetId == petId);
         }
 
+        if (filter.OwnerId is { } ownerId)
+        {
+            appointments = OfOwner(appointments, ownerId);
+        }
+
         var totalCount = await appointments.CountAsync(cancellationToken);
         // Long, because a high page number would overflow. A page after the last one is empty.
         var skipped = (page - 1L) * pageSize;
@@ -63,6 +68,15 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
 
         return new AppointmentPage(items, page, pageSize, totalCount);
     }
+
+    public Task<bool> IsOfOwnerAsync(Guid appointmentId, Guid ownerId, CancellationToken cancellationToken) =>
+        OfOwner(dbContext.Appointments.Where(appointment => appointment.Id == appointmentId), ownerId)
+            .AnyAsync(cancellationToken);
+
+    // A14: the appointments of a deleted pet are left out, and with them its prescriptions and payments.
+    private IQueryable<Appointment> OfOwner(IQueryable<Appointment> appointments, Guid ownerId) =>
+        appointments.Where(appointment => dbContext.Pets.Any(
+            pet => pet.Id == appointment.PetId && pet.OwnerId == ownerId && pet.DeletedAt == null));
 
     public async Task<PetHistory> GetPetHistoryAsync(Guid petId, CancellationToken cancellationToken)
     {

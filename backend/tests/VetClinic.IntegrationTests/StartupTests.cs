@@ -2,8 +2,10 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using VetClinic.Domain.Audit;
 using VetClinic.Domain.Users;
 using VetClinic.Infrastructure.Persistence;
+using VetClinic.Infrastructure.Persistence.Seeding;
 
 namespace VetClinic.IntegrationTests;
 
@@ -37,23 +39,60 @@ public class StartupTests(ApiFixture api)
         {
             Database = $"seed_{Guid.NewGuid():N}",
         }.ConnectionString;
+        // The database of that time: the schema and the account, and nothing that the owner record would have.
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString).Options;
+        await using var dbContext = new AppDbContext(options);
+        await dbContext.Database.MigrateAsync(cancellationToken);
+        var account = new User(ApiFixture.SeededEmail(Role.PetOwner), "old-hash", Role.PetOwner);
+        dbContext.Users.Add(account);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
         await using var factory = api.Factory.WithWebHostBuilder(builder => builder
             .UseSetting("ConnectionStrings:Database", connectionString));
-        using (factory.CreateClient())
-        {
-        }
+        using var client = factory.CreateClient();
 
-        await using var scope = factory.Services.CreateAsyncScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        await dbContext.Owners.ExecuteDeleteAsync(cancellationToken);
-
-        await using var restarted = api.Factory.WithWebHostBuilder(builder => builder
-            .UseSetting("ConnectionStrings:Database", connectionString));
-        using var client = restarted.CreateClient();
-
-        var owner = await dbContext.Owners.AsNoTracking().SingleAsync(cancellationToken);
-        var account = await dbContext.Users.SingleAsync(user => user.Role == Role.PetOwner, cancellationToken);
+        var owner = await dbContext.Owners.AsNoTracking()
+            .SingleAsync(record => record.UserId != null, cancellationToken);
         Assert.Equal(account.Id, owner.UserId);
+        var pet = await dbContext.Pets.SingleAsync(record => record.OwnerId == owner.Id, cancellationToken);
+        Assert.Equal(DevelopmentRecords.PetId, pet.Id);
+    }
+
+    [Fact]
+    public async Task Starting_again_does_not_duplicate_the_seeded_records()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var before = await SeededRecordsAsync(cancellationToken);
+
+        await using var factory = api.Factory.WithWebHostBuilder(builder => builder
+            .UseSetting("Seed:Password", "another-password-for-this-start"));
+        using var client = factory.CreateClient();
+
+        // Owners, pets, appointments, line items, prescriptions, payments and audit entries of the seeded records.
+        Assert.Equal([2, 2, 1, 1, 1, 1, 8], before);
+        Assert.Equal(before, await SeededRecordsAsync(cancellationToken));
+    }
+
+    private async Task<int[]> SeededRecordsAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = api.Factory.Services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var pets = new[] { DevelopmentRecords.PetId, DevelopmentRecords.OtherPetId };
+        var appointment = DevelopmentRecords.AppointmentId;
+        var ownerIds = await dbContext.Pets.Where(pet => pets.Contains(pet.Id))
+            .Select(pet => pet.OwnerId).ToListAsync(cancellationToken);
+
+        return
+        [
+            await dbContext.Owners.CountAsync(owner => ownerIds.Contains(owner.Id), cancellationToken),
+            await dbContext.Pets.CountAsync(pet => ownerIds.Contains(pet.OwnerId), cancellationToken),
+            await dbContext.Appointments.CountAsync(record => pets.Contains(record.PetId), cancellationToken),
+            await dbContext.LineItems.CountAsync(record => record.AppointmentId == appointment, cancellationToken),
+            await dbContext.Prescriptions.CountAsync(record => record.AppointmentId == appointment, cancellationToken),
+            await dbContext.Payments.CountAsync(record => record.AppointmentId == appointment, cancellationToken),
+            await dbContext.Set<AuditEntry>()
+                .CountAsync(record => record.AppointmentId == appointment, cancellationToken),
+        ];
     }
 
     private async Task<int> SeededOwnersAsync(CancellationToken cancellationToken)

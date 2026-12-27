@@ -12,6 +12,9 @@ public interface IAppointmentStore
     Task<AppointmentPage> ListAsync(
         AppointmentFilter filter, int page, int pageSize, CancellationToken cancellationToken);
 
+    /// <summary>Whether the appointment is one of a pet of this owner that is not deleted.</summary>
+    Task<bool> IsOfOwnerAsync(Guid appointmentId, Guid ownerId, CancellationToken cancellationToken);
+
     /// <summary>The history on the card of this pet. Empty lists when the pet has no appointments.</summary>
     Task<PetHistory> GetPetHistoryAsync(Guid petId, CancellationToken cancellationToken);
 

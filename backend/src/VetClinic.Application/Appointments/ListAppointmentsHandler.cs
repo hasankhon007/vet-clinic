@@ -1,4 +1,5 @@
 using System.Globalization;
+using VetClinic.Application.Auth;
 using VetClinic.Application.Errors;
 using VetClinic.Domain.Appointments;
 using VetClinic.Domain.Clinic;
@@ -6,7 +7,8 @@ using VetClinic.Domain.Clinic;
 namespace VetClinic.Application.Appointments;
 
 /// <summary>One page of the appointments table, filtered and ordered by start time (AC-11).</summary>
-public sealed class ListAppointmentsHandler(IAppointmentStore appointments, ClinicTimeZone clinic)
+public sealed class ListAppointmentsHandler(
+    IAppointmentStore appointments, ClinicTimeZone clinic, ICurrentUser currentUser)
 {
     public const int DefaultPageSize = 20;
 
@@ -46,7 +48,8 @@ public sealed class ListAppointmentsHandler(IAppointmentStore appointments, Clin
             from is { } first ? clinic.StartOfDay(first) : null,
             to is { } last && last < DateOnly.MaxValue ? clinic.StartOfDay(last.AddDays(1)) : null,
             query.VeterinarianId,
-            query.PetId);
+            query.PetId,
+            currentUser.OnlyOwnerId());
 
         return appointments.ListAsync(filter, page, pageSize, cancellationToken);
     }

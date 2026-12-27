@@ -33,5 +33,10 @@ internal static class AccountCheck
         {
             identity.AddClaim(new Claim(AccountClaims.EmployeeId, employeeId.ToString()));
         }
+
+        if (account.OwnerId is { } ownerId)
+        {
+            identity.AddClaim(new Claim(AccountClaims.OwnerId, ownerId.ToString()));
+        }
     }
 }

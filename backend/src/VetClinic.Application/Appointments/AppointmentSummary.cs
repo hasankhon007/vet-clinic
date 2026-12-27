@@ -1,5 +1,6 @@
 using VetClinic.Application.Auth;
 using VetClinic.Domain.Appointments;
+using VetClinic.Domain.Users;
 
 namespace VetClinic.Application.Appointments;
 
@@ -19,12 +20,14 @@ public sealed record AppointmentSummary(
     decimal? Weight,
     AppointmentStatus Status)
 {
-    public bool CanBeRescheduled => Appointment.AllowsRescheduling(Status);
-
     /// <summary>What this user may ask for next. The UI shows these and repeats no transition rule (BR-1).</summary>
     public IReadOnlyList<AvailableTransition> AvailableTransitionsFor(ICurrentUser user) =>
         AppointmentStateMachine.GetAvailable(
             Status, new TransitionActor(user.Role, user.EmployeeId), VeterinarianId);
+
+    /// <summary>Whether this user may reschedule it now: an administrator, while its status allows it (BR-5).</summary>
+    public bool CanBeRescheduledBy(ICurrentUser user) =>
+        user.Role == Role.Administrator && Appointment.AllowsRescheduling(Status);
 
     /// <summary>Whether this user may change the medical record now (BR-6).</summary>
     public bool MedicalRecordCanBeEditedBy(ICurrentUser user) =>

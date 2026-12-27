@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<ITransactionRunner, TransactionRunner>();
         services.AddScoped<DevelopmentSeeder>();
+        services.AddScoped<DevelopmentRecordSeeder>();
         services.AddJwtAuthentication(JwtSettings.From(configuration));
 
         return services;
@@ -75,6 +76,7 @@ public static class DependencyInjection
     {
         await using var scope = services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<DevelopmentSeeder>().SeedAsync(cancellationToken);
+        await scope.ServiceProvider.GetRequiredService<DevelopmentRecordSeeder>().SeedAsync(cancellationToken);
     }
 
     private static void AddJwtAuthentication(this IServiceCollection services, JwtSettings settings)

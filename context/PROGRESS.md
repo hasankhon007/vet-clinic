@@ -535,3 +535,35 @@ What each increment really built, with its test results. `context/PLAN.md` holds
 - **For later increments:**
   - Increment 19: `GetPetHistoryHandler` also answers for a deleted pet. For a pet owner it must check ownership and answer 404 for a deleted pet (A14). The endpoint is in the staff group of `PetEndpoints`.
   - Increment 21: `PetHistory` links to `/appointments/:id`, which is a staff route.
+
+## Increment 19: Pet owner read API
+
+- **Date:** 2026-12-27
+- **Result:** completed
+- **Built:**
+  - Opened to `PetOwner`: `GET /api/owners` (their own record only), `GET /api/owners/{id}`, `GET /api/pets`, `GET /api/pets/{id}`, `GET /api/pets/{id}/history`, `GET /api/appointments` and `GET /api/appointments/{id}` (with line items, prescriptions and payments). No new routes. Everything else stays 403.
+  - `ICurrentUser.OwnerId`, filled by the per-request account check. `Application/Auth/RecordAccess` (`OnlyOwnerId`, `MayRead`) limits the read handlers; `IAppointmentStore.IsOfOwnerAsync` and `AppointmentFilter.OwnerId` limit appointments to the owner's pets that are not deleted.
+  - `canBeRescheduled` in appointment responses, also in the list, is now true only for an administrator while the status allows it (`AppointmentSummary.CanBeRescheduledBy`; the status rule stays in `Appointment.AllowsRescheduling`). Before, it was also true for veterinarians.
+  - `Seeding/DevelopmentRecordSeeder` and `DevelopmentRecords` (fixed IDs): `Seeded Dog` of the seeded pet owner with a closed, paid appointment of 2026-01-15 (diagnosis, line item, prescription, payment, audit entries), service `SEED-EXAM`, medication `SEED-AMOX`, and `Seeded Second Owner` with `Seeded Cat`. README updated. No schema change, migration or new package.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 285 passed, Integration 628 passed, 0 failed, 0 skipped (before the increment: 285 and 615). `dotnet build --no-incremental`: 0 warnings, 0 errors. `npm --prefix frontend test`: 160 passed, 0 failed, 0 skipped; lint and build succeeded. The frontend was not changed.
+- **Criteria:** the tests are in `PetOwnerReadApiTests`, except where named.
+  - Own 200, other 404 with the body of a random ID (apart from `traceId`): `Owner_sees_only_their_own_profile_pets_appointments_prescriptions_and_payments` and `Another_owners_record_returns_the_same_404_as_an_unknown_id`.
+  - Filters and writes: `Filters_that_name_records_of_another_owner_return_nothing`; `Pet_owner_cannot_create_change_or_delete_anything`, which sends a valid request to every mapped write endpoint and checks that nothing changed.
+  - Other endpoints: `Pet_owner_cannot_use_staff_endpoints_the_audit_log_or_the_price_lists`.
+  - Soft-deleted pet: `Owner_no_longer_reads_a_soft_deleted_pet_or_anything_of_it_while_staff_still_do`. It failed with the deleted pet filter temporarily removed. With the ownership limit temporarily removed, 11 tests failed.
+  - Response fields: `Responses_to_a_pet_owner_have_only_the_reviewed_fields_and_nothing_of_another_owner`. A new field in any of these responses fails it.
+  - `canBeRescheduled`: `Rescheduling_is_offered_only_to_a_user_who_may_reschedule` (administrator, veterinarian, pet owner).
+  - Seed: `Seeded_pet_owner_reads_the_seeded_pet_and_its_closed_appointment_but_not_the_second_owners_pet`, `StartupTests.Starting_again_does_not_duplicate_the_seeded_records`. Also the API was started twice on a throwaway Compose database, which was removed: both times the seeded owner got the dog and its appointment with one prescription and payment, 404 for the cat, 403 for services, and the counts stayed the same.
+- **Manual checks:** none
+- **Decisions and deviations:**
+  - Payments and prescriptions stay inside each appointment; there is no `GET /api/payments`. Decided by the user.
+  - The own profile has no separate route: the owner list holds their record alone, which also gives its ID.
+  - An owner receives the same response fields as staff. Purchase prices, audit data and other owners' records are not among them.
+  - Tests that expected 403 for a pet owner on the opened reads now expect 404 for another owner's record and a list without it. `AppointmentApiTests.Booked_appointment_is_scheduled_by_the_current_administrator_and_read_by_staff` now expects `canBeRescheduled` to be false for the veterinarian.
+  - `StartupTests.Starting_adds_the_owner_record_that_the_seeded_pet_owner_lacks` now builds the old database directly, because the seeded owner has a pet and can no longer be deleted.
+  - The seeder adds its records to an existing development database too. It adds no pet when the seeded pet owner has no owner record or a deleted one.
+- **Decision on response fields (by the user):** pet owners may see staff names, price list codes and IDs. These give no access, and `TASK.md` does not require a second response format. The responses stay as they are.
+- **For later increments:**
+  - Increment 21: there is no `GET /api/payments` (decided by the user). A "My payments" page takes the payments from each appointment (`GET /api/appointments`, then `GET /api/appointments/{id}`). The same holds for prescriptions.
+  - A new read for pet owners needs `Policies.AnyRole`, a record check with `RecordAccess`, and an entry in `OwnerReads` and in the reviewed fields in `PetOwnerReadApiTests`.
+  - Increment 21: the owner screens show names only, not codes or IDs.

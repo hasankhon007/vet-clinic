@@ -7,7 +7,8 @@ public static class OwnerEndpoints
 {
     public static IEndpointRouteBuilder MapOwnerEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var reads = endpoints.MapGroup("/api/owners").RequireAuthorization(Policies.Staff);
+        // Also for pet owners, whom the handlers limit to their own records (BR-19).
+        var reads = endpoints.MapGroup("/api/owners").RequireAuthorization(Policies.AnyRole);
         var writes = endpoints.MapGroup("/api/owners").RequireAuthorization(Policies.Administrator);
 
         reads.MapGet("/", async (string? search, SearchOwnersHandler handler, CancellationToken cancellationToken) =>

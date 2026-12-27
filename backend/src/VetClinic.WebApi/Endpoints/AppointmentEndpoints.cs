@@ -9,7 +9,8 @@ public static class AppointmentEndpoints
 {
     public static IEndpointRouteBuilder MapAppointmentEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var reads = endpoints.MapGroup("/api/appointments").RequireAuthorization(Policies.Staff);
+        // Also for pet owners, whom the handlers limit to their own records (BR-19).
+        var reads = endpoints.MapGroup("/api/appointments").RequireAuthorization(Policies.AnyRole);
         var writes = endpoints.MapGroup("/api/appointments").RequireAuthorization(Policies.Administrator);
 
         reads.MapGet("/", async (
@@ -196,7 +197,7 @@ public static class AppointmentEndpoints
             appointment.ExaminationNotes,
             appointment.Diagnosis,
             summary.Status.ToString(),
-            summary.CanBeRescheduled,
+            summary.CanBeRescheduledBy(currentUser),
             summary.MedicalRecordCanBeEditedBy(currentUser),
             AvailableTransitions(summary, currentUser),
             appointment.LineItems.Select(ToResponse).ToList(),
@@ -221,7 +222,7 @@ public static class AppointmentEndpoints
         appointment.Complaint,
         appointment.Weight,
         appointment.Status.ToString(),
-        appointment.CanBeRescheduled,
+        appointment.CanBeRescheduledBy(currentUser),
         appointment.MedicalRecordCanBeEditedBy(currentUser),
         AvailableTransitions(appointment, currentUser));
 

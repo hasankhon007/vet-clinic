@@ -13,9 +13,14 @@ internal sealed class OwnerStore(AppDbContext dbContext) : IOwnerStore
     private const string UniqueEmailIndex = "IX_Users_Email";
 
     public async Task<IReadOnlyList<OwnerDetails>> SearchAsync(
-        string? text, string? phone, CancellationToken cancellationToken)
+        string? text, string? phone, Guid? onlyOwnerId, CancellationToken cancellationToken)
     {
         var owners = dbContext.Owners.Where(owner => owner.DeletedAt == null);
+        if (onlyOwnerId is not null)
+        {
+            owners = owners.Where(owner => owner.Id == onlyOwnerId);
+        }
+
         if (text is not null)
         {
             var pattern = LikePattern.Containing(text);

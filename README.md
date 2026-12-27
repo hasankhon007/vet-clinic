@@ -2,7 +2,7 @@
 
 Web application for running a veterinary clinic: owners, pets, appointments, prescriptions and payments.
 
-Current state: users sign in through the UI and see the navigation of their role, and the API enforces the roles. An administrator manages employees and their login accounts, manages owners, including their logins, adds pets to them, and maintains the price list of services and medications. An administrator also deletes owners and pets that have no open appointment; they leave the lists and search, and their past appointments stay readable. Veterinarians find and read owners and pets and read the price list. Staff browse appointments in a table filtered by status, date, veterinarian and pet, and an administrator books and reschedules them. On the page of an appointment, staff move it through its lifecycle, the assigned veterinarian records the weight, anamnesis, examination notes and diagnosis while it is in progress and adds services and medications from the price list, for which the appointment shows the total, and records prescriptions, an administrator records payments against the balance, marks the appointment paid and closes it, and reads the audit log of its changes. The page of a pet, also of a deleted one, shows staff its appointments with their diagnoses, its weight history and its vaccinations. The pages of the other clinic features are placeholders.
+Current state: users sign in through the UI and see the navigation of their role, and the API enforces the roles. An administrator manages employees and their login accounts, manages owners, including their logins, adds pets to them, and maintains the price list of services and medications. An administrator also deletes owners and pets that have no open appointment; they leave the lists and search, and their past appointments stay readable. Veterinarians find and read owners and pets and read the price list. Staff browse appointments in a table filtered by status, date, veterinarian and pet, and an administrator books and reschedules them. On the page of an appointment, staff move it through its lifecycle, the assigned veterinarian records the weight, anamnesis, examination notes and diagnosis while it is in progress and adds services and medications from the price list, for which the appointment shows the total, and records prescriptions, an administrator records payments against the balance, marks the appointment paid and closes it, and reads the audit log of its changes. The page of a pet, also of a deleted one, shows staff its appointments with their diagnoses, its weight history and its vaccinations. A pet owner reads their own profile, pets, pet history and appointments, with prescriptions and payments, through the API; the pages of the pet owner are still placeholders, as are those of the other clinic features.
 
 ## Stack
 
@@ -67,6 +67,13 @@ Stop the database with `docker compose down`.
 
 In Development the API creates these accounts at startup if they do not exist. All use the password in `Seed__Password`. The pet owner account is linked to an owner record, `Seeded Pet Owner` with the phone `+998900000001`.
 
+It also creates records that show what a pet owner may read. All are fictional:
+
+- `Seeded Dog`, the pet of `Seeded Pet Owner`, with a closed appointment of 15 January 2026 with the seeded veterinarian, which has a diagnosis, a line item, a prescription and a payment. The price list gets the service `SEED-EXAM` and the medication `SEED-AMOX` for it.
+- `Seeded Second Owner` (no login, phone `+998900000002`) with the pet `Seeded Cat`.
+
+Their IDs are fixed: the dog is `5eed0000-0000-4000-8000-000000000001`, its appointment `...002`, the second owner `...003` and the cat `...004`. Records that exist already are not created again, also after they were edited or deleted.
+
 | Role | Email |
 |------|-------|
 | Administrator | `admin@vetclinic.local` |
@@ -88,6 +95,14 @@ curl -s http://localhost:5080/api/auth/me -H "Authorization: Bearer $TOKEN"
 ```
 
 Every endpoint except `/api/health` and `/api/auth/login` requires a token.
+
+A pet owner may call these reads only, and gets their own records that are not deleted:
+
+- `GET /api/owners` (their own record) and `GET /api/owners/{id}`
+- `GET /api/pets`, `GET /api/pets/{id}` and `GET /api/pets/{id}/history`
+- `GET /api/appointments` and `GET /api/appointments/{id}`, which has the line items, prescriptions and payments
+
+A record of another owner, a deleted pet and its appointments, and an unknown ID all answer 404. Every other endpoint answers 403.
 
 ## Build and test
 

@@ -1,6 +1,7 @@
 namespace VetClinic.WebApi.Endpoints;
 
 /// <param name="Weight">Of the pet, in kilograms.</param>
+/// <param name="CanBeRescheduled">Whether the current user may reschedule it now (BR-5).</param>
 /// <param name="CanEditMedicalRecord">Whether the current user may change the medical fields, line items and prescriptions now (BR-6).</param>
 /// <param name="AvailableTransitions">What the current user may ask for next. Asking can still fail on a data guard, such as a missing diagnosis.</param>
 /// <param name="Total">The sum of the amounts of the line items (BR-8).</param>

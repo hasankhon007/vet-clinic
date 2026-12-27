@@ -8,10 +8,11 @@ public interface IOwnerStore
 {
     /// <summary>
     /// Active owners whose name contains the text, ignoring case, or whose phone is the given one (A8).
-    /// A null text lists every active owner.
+    /// A null text lists every active owner. A given owner ID narrows the list to that owner.
     /// </summary>
     /// <param name="phone">The text as a stored phone number, or null when it is not one.</param>
-    Task<IReadOnlyList<OwnerDetails>> SearchAsync(string? text, string? phone, CancellationToken cancellationToken);
+    Task<IReadOnlyList<OwnerDetails>> SearchAsync(
+        string? text, string? phone, Guid? onlyOwnerId, CancellationToken cancellationToken);
 
     /// <summary>Also finds a deleted owner (A19).</summary>
     Task<OwnerDetails?> FindDetailsAsync(Guid ownerId, CancellationToken cancellationToken);

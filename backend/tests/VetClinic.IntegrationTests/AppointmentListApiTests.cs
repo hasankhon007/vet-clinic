@@ -237,9 +237,9 @@ public class AppointmentListApiTests(ApiFixture api)
     [Theory]
     [InlineData(Role.Administrator, HttpStatusCode.OK)]
     [InlineData(Role.Veterinarian, HttpStatusCode.OK)]
-    [InlineData(Role.PetOwner, HttpStatusCode.Forbidden)]
+    [InlineData(Role.PetOwner, HttpStatusCode.OK)]
     [InlineData(null, HttpStatusCode.Unauthorized)]
-    public async Task List_is_read_by_staff_only(Role? role, HttpStatusCode expected)
+    public async Task List_is_read_by_signed_in_users_only(Role? role, HttpStatusCode expected)
     {
         using var client = role is { } signedIn ? await api.CreateClientAsync(signedIn) : api.CreateClient();
 

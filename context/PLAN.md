@@ -90,7 +90,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 16 | Prescriptions | 7, 14 | completed |
 | 17 | Payments, balance and closing | 15 | completed |
 | 18 | Pet card history | 13, 15 | completed |
-| 19 | Pet owner read API | 13, 16, 17, 18 | pending |
+| 19 | Pet owner read API | 13, 16, 17, 18 | completed |
 | 20 | Employee deactivation | 4, 9 | pending |
 | 21 | Pet owner screens and release check | 19, 20 | pending |
 
@@ -552,7 +552,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] `npm --prefix frontend test` passes with a test rendering the three history sections and the empty state.
 
 ### Increment 19: Pet owner read API
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 13, 16, 17, 18
 - **Covers:** BR-18, BR-19, AC-12
 
@@ -572,10 +572,10 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** owner-scoped endpoints.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing for each owner-readable resource: own record 200; another owner's record 404 with the same problem body as a random ID.
-- [ ] Tests show that list filters naming another owner's pet return no records, and that every write endpoint returns 403 for a pet owner.
-- [ ] Tests soft-delete a pet with a `Closed` appointment, prescription and payment and show: its owner gets 404 for the pet, its history and the appointment by ID, and none of its appointments, prescriptions or payments appear in the owner's lists; an administrator still gets 200 for the appointment.
-- [ ] A test signs in as the seeded pet owner and gets the seeded pet and its appointment with its prescription and payment; starting the API twice does not duplicate them.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing for each owner-readable resource: own record 200; another owner's record 404 with the same problem body as a random ID.
+- [x] Tests show that list filters naming another owner's pet return no records, and that every write endpoint returns 403 for a pet owner.
+- [x] Tests soft-delete a pet with a `Closed` appointment, prescription and payment and show: its owner gets 404 for the pet, its history and the appointment by ID, and none of its appointments, prescriptions or payments appear in the owner's lists; an administrator still gets 200 for the appointment.
+- [x] A test signs in as the seeded pet owner and gets the seeded pet and its appointment with its prescription and payment; starting the API twice does not duplicate them.
 
 ### Increment 20: Employee deactivation
 - **Status:** pending

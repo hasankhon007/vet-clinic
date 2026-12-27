@@ -352,11 +352,12 @@ public class PetApiTests(ApiFixture api)
         Assert.Equal([existing], await PetsOfAsync(admin, owner.Id));
     }
 
-    // BR-18
+    // BR-18, BR-19
     [Theory]
-    [InlineData(Role.PetOwner, HttpStatusCode.Forbidden)]
-    [InlineData(null, HttpStatusCode.Unauthorized)]
-    public async Task Pets_are_read_by_staff_only(Role? role, HttpStatusCode expected)
+    [InlineData(Role.PetOwner, HttpStatusCode.OK, HttpStatusCode.NotFound)]
+    [InlineData(null, HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized)]
+    public async Task Pets_of_others_are_hidden_from_pet_owners_and_anonymous_requests(
+        Role? role, HttpStatusCode expectedList, HttpStatusCode expected)
     {
         using var admin = await api.CreateClientAsync(Role.Administrator);
         var owner = await CreateOwnerAsync(admin);
@@ -366,8 +367,13 @@ public class PetApiTests(ApiFixture api)
         var list = await client.GetAsync("/api/pets", Cancellation);
         var get = await client.GetAsync($"/api/pets/{existing.Id}", Cancellation);
 
-        Assert.Equal(expected, list.StatusCode);
+        Assert.Equal(expectedList, list.StatusCode);
         Assert.Equal(expected, get.StatusCode);
+        if (list.IsSuccessStatusCode)
+        {
+            var listed = await list.Content.ReadFromJsonAsync<List<PetResponse>>(Cancellation);
+            Assert.DoesNotContain(listed!, record => record.Id == existing.Id);
+        }
     }
 
     // Random, because the database is shared by the whole run and the number must be unique.
