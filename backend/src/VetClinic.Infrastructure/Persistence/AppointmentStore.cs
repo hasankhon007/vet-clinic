@@ -19,6 +19,7 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
             {
                 LineItems = await LineItemsAsync(appointmentId, cancellationToken),
                 Prescriptions = await PrescriptionsAsync(appointmentId, cancellationToken),
+                Payments = await PaymentsAsync(appointmentId, cancellationToken),
             };
     }
 
@@ -74,16 +75,28 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
             .ToListAsync(cancellationToken))
         .SingleOrDefault();
 
-    // Payments do not exist yet. The increment that adds them counts them here.
     public async Task<TransitionFacts> GetTransitionFactsAsync(
         Appointment appointment, CancellationToken cancellationToken)
     {
-        var lineItemCount = await dbContext.LineItems.CountAsync(
-            item => item.AppointmentId == appointment.Id, cancellationToken);
+        var lineItems = await ListLineItemsAsync(appointment.Id, cancellationToken);
         var prescriptionCount = await dbContext.Prescriptions.CountAsync(
             prescription => prescription.AppointmentId == appointment.Id, cancellationToken);
-        return new TransitionFacts(appointment.Diagnosis, lineItemCount, prescriptionCount, Balance: 0m);
+        var balance = Payment.BalanceOf(
+            LineItem.TotalOf(lineItems.Select(item => LineItem.AmountOf(item.Quantity, item.UnitPrice))),
+            [await GetAmountPaidAsync(appointment.Id, cancellationToken)]);
+        return new TransitionFacts(appointment.Diagnosis, lineItems.Count, prescriptionCount, balance);
     }
+
+    public async Task<IReadOnlyList<LineItem>> ListLineItemsAsync(
+        Guid appointmentId, CancellationToken cancellationToken) =>
+        await dbContext.LineItems.Where(item => item.AppointmentId == appointmentId).ToListAsync(cancellationToken);
+
+    public Task<decimal> GetAmountPaidAsync(Guid appointmentId, CancellationToken cancellationToken) =>
+        dbContext.Payments
+            .Where(payment => payment.AppointmentId == appointmentId)
+            .SumAsync(payment => payment.Amount, cancellationToken);
+
+    public void AddPayment(Payment payment) => dbContext.Payments.Add(payment);
 
     public Task<LineItem?> FindLineItemAsync(
         Guid appointmentId, Guid lineItemId, CancellationToken cancellationToken) =>
@@ -163,6 +176,16 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
                    prescription.Dosage,
                    prescription.Frequency,
                    prescription.DurationDays))
+            .ToListAsync(cancellationToken);
+
+    private async Task<IReadOnlyList<PaymentDetails>> PaymentsAsync(
+        Guid appointmentId, CancellationToken cancellationToken) =>
+        await (from payment in dbContext.Payments.AsNoTracking()
+               where payment.AppointmentId == appointmentId
+               join employee in dbContext.Employees on payment.RecordedById equals employee.Id
+               orderby payment.Id
+               select new PaymentDetails(
+                   payment.Id, payment.Amount, payment.Date, payment.RecordedById, employee.FullName))
             .ToListAsync(cancellationToken);
 
     // Two projections, so that the list does not read the medical texts from the database.

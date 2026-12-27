@@ -21,6 +21,30 @@ internal static class LineItemChange
         return (appointment, actor);
     }
 
+    /// <summary>
+    /// BR-12: refuses a change that would make the total lower than the amount already paid. The appointment is locked,
+    /// so no payment can be recorded meanwhile.
+    /// </summary>
+    /// <param name="newAmount">What the line amount of this item becomes. Zero when the item is removed.</param>
+    public static async Task ThrowIfTotalWouldNotCoverPaymentsAsync(
+        IAppointmentStore appointments,
+        Guid appointmentId,
+        Guid lineItemId,
+        decimal newAmount,
+        CancellationToken cancellationToken)
+    {
+        var items = await appointments.ListLineItemsAsync(appointmentId, cancellationToken);
+        var paid = await appointments.GetAmountPaidAsync(appointmentId, cancellationToken);
+        var total = LineItem.TotalOf(items.Select(item =>
+            item.Id == lineItemId ? newAmount : LineItem.AmountOf(item.Quantity, item.UnitPrice)));
+        if (!Payment.Covers(total, paid))
+        {
+            throw new ConflictException(string.Create(
+                CultureInfo.InvariantCulture,
+                $"The total cannot become lower than the amount already paid, {paid:0.00}."));
+        }
+    }
+
     /// <summary>The message for a quantity that is not allowed, or null.</summary>
     public static string? QuantityError(decimal? quantity) => quantity switch
     {

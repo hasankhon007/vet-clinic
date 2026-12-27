@@ -13,4 +13,6 @@ public enum AuditAction
     LineItemQuantityChanged,
 
     LineItemRemoved,
+
+    PaymentRecorded,
 }

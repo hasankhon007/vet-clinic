@@ -88,7 +88,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 14 | Medical record fields | 12 | completed |
 | 15 | Line items and total | 7, 14 | completed |
 | 16 | Prescriptions | 7, 14 | completed |
-| 17 | Payments, balance and closing | 15 | pending |
+| 17 | Payments, balance and closing | 15 | completed |
 | 18 | Pet card history | 13, 15 | pending |
 | 19 | Pet owner read API | 13, 16, 17, 18 | pending |
 | 20 | Employee deactivation | 4, 9 | pending |
@@ -503,7 +503,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: renaming a medication or changing its dosage form leaves existing prescriptions unchanged, also after they are edited; the migration fills the name and dosage form of existing prescriptions.
 
 ### Increment 17: Payments, balance and closing
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 15
 - **Covers:** BR-2, BR-8, BR-10, BR-11, BR-12, BR-18, AC-3, AC-4, AC-5, AC-7, T4
 
@@ -523,11 +523,11 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** `Payment` entity and read model.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: for items 1 x 150.00 and 2 x 25.50, after paying 100.00 the balance is 101.00 and paying 101.01 returns 409; T4 with non-zero balance returns 409 and the status stays `Ready`; T4 with zero balance succeeds; payment in another status returns 409; amount 0 returns 400; veterinarian gets 403; each payment creates an audit entry.
-- [ ] A test pays, rolls back with R3 and shows that lowering the total below the paid amount returns 409 while a change keeping it at or above succeeds.
-- [ ] A test sends two parallel payments that together exceed the balance and only one succeeds.
-- [ ] `npm --prefix frontend test` passes with a test of the payment form and balance display.
-- [ ] In the UI one appointment is taken through `Scheduled`, `CheckedIn`, `InProgress`, `Ready`, `Paid`, `Closed` with the seeded accounts.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: for items 1 x 150.00 and 2 x 25.50, after paying 100.00 the balance is 101.00 and paying 101.01 returns 409; T4 with non-zero balance returns 409 and the status stays `Ready`; T4 with zero balance succeeds; payment in another status returns 409; amount 0 returns 400; veterinarian gets 403; each payment creates an audit entry.
+- [x] A test pays, rolls back with R3 and shows that lowering the total below the paid amount returns 409 while a change keeping it at or above succeeds.
+- [x] A test sends two parallel payments that together exceed the balance and only one succeeds.
+- [x] `npm --prefix frontend test` passes with a test of the payment form and balance display.
+- [x] In the UI one appointment is taken through `Scheduled`, `CheckedIn`, `InProgress`, `Ready`, `Paid`, `Closed` with the seeded accounts.
 
 ### Increment 18: Pet card history
 - **Status:** pending

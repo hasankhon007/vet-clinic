@@ -30,6 +30,9 @@ public sealed class RemoveLineItemHandler(
         var item = await appointments.FindLineItemAsync(appointmentId, lineItemId, cancellationToken)
             ?? throw new NotFoundException("The line item does not exist.");
 
+        await LineItemChange.ThrowIfTotalWouldNotCoverPaymentsAsync(
+            appointments, appointmentId, item.Id, newAmount: 0m, cancellationToken);
+
         appointments.RemoveLineItem(item);
         LineItemChange.Record(
             auditLog,

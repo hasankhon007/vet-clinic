@@ -12,6 +12,7 @@ const actionNames: Record<AuditEntry['action'], string> = {
   LineItemAdded: 'Line item added',
   LineItemQuantityChanged: 'Line item changed',
   LineItemRemoved: 'Line item removed',
+  PaymentRecorded: 'Payment recorded',
 }
 
 // The API sends a status by its name in code.

@@ -212,6 +212,27 @@ public sealed class Appointment
         prescription.SetInstructions(dosage, frequency, durationDays);
     }
 
+    /// <summary>BR-11: payments are accepted only while the appointment is ready.</summary>
+    public static bool AcceptsPayments(AppointmentStatus status) => status == AppointmentStatus.Ready;
+
+    /// <summary>A payment of this appointment, which cannot exceed what is still owed (BR-11).</summary>
+    /// <param name="balance">The balance before this payment (BR-8).</param>
+    /// <param name="recordedById">Employee ID of the administrator who records it.</param>
+    public Payment RecordPayment(decimal amount, decimal balance, DateTimeOffset now, Guid recordedById)
+    {
+        if (!AcceptsPayments(Status))
+        {
+            throw new InvalidOperationException("Payments are accepted only while the appointment is ready.");
+        }
+
+        if (recordedById == Guid.Empty)
+        {
+            throw new ArgumentException("A payment is recorded by an employee.", nameof(recordedById));
+        }
+
+        return Payment.For(Id, amount, balance, now, recordedById);
+    }
+
     /// <summary>
     /// The only way to another status. The state machine decides (BR-1), and a refused request changes nothing.
     /// </summary>

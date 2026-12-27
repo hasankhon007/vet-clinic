@@ -33,6 +33,15 @@ public interface IAppointmentStore
     /// </summary>
     Task<LineItem?> FindLineItemAsync(Guid appointmentId, Guid lineItemId, CancellationToken cancellationToken);
 
+    /// <summary>All items of the appointment, which comes from <see cref="LockAsync"/>.</summary>
+    Task<IReadOnlyList<LineItem>> ListLineItemsAsync(Guid appointmentId, CancellationToken cancellationToken);
+
+    /// <summary>The sum of the payments of the appointment, which comes from <see cref="LockAsync"/>.</summary>
+    Task<decimal> GetAmountPaidAsync(Guid appointmentId, CancellationToken cancellationToken);
+
+    /// <summary><see cref="SaveChangesAsync"/> stores the payment.</summary>
+    void AddPayment(Payment payment);
+
     /// <summary><see cref="SaveChangesAsync"/> stores the item.</summary>
     void AddLineItem(LineItem item);
 

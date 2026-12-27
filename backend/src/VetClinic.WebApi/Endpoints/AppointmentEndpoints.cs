@@ -132,6 +132,15 @@ public static class AppointmentEndpoints
             TypedResults.Ok(ToResponse(
                 await handler.HandleAsync(id, prescriptionId, cancellationToken), currentUser)));
 
+        // BR-11. There is no route that changes or removes a payment.
+        writes.MapPost("/{id:guid}/payments", async (
+            Guid id,
+            RecordPaymentRequest request,
+            RecordPaymentHandler handler,
+            ICurrentUser currentUser,
+            CancellationToken cancellationToken) =>
+            TypedResults.Ok(ToResponse(await handler.HandleAsync(id, request.Amount, cancellationToken), currentUser)));
+
         // A5
         endpoints.MapGet("/api/appointments/{id:guid}/audit", async (
             Guid id, GetAuditLogHandler handler, CancellationToken cancellationToken) =>
@@ -192,7 +201,10 @@ public static class AppointmentEndpoints
             AvailableTransitions(summary, currentUser),
             appointment.LineItems.Select(ToResponse).ToList(),
             appointment.Total,
-            appointment.Prescriptions.Select(ToResponse).ToList());
+            appointment.Prescriptions.Select(ToResponse).ToList(),
+            appointment.Payments.Select(ToResponse).ToList(),
+            appointment.Balance,
+            appointment.PaymentCanBeRecordedBy(currentUser));
     }
 
     private static AppointmentListItemResponse ToListItem(AppointmentSummary appointment, ICurrentUser currentUser) => new(
@@ -239,6 +251,9 @@ public static class AppointmentEndpoints
         prescription.Dosage,
         prescription.Frequency,
         prescription.DurationDays);
+
+    private static PaymentResponse ToResponse(PaymentDetails payment) =>
+        new(payment.Id, payment.Amount, payment.Date, payment.RecordedById, payment.RecordedByName);
 
     private static AuditEntryResponse ToResponse(AuditEntryDetails entry) => new(
         entry.Id,

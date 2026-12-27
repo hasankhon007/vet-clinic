@@ -2,6 +2,7 @@ using VetClinic.Application.Audit;
 using VetClinic.Application.Auth;
 using VetClinic.Application.Errors;
 using VetClinic.Application.Transactions;
+using VetClinic.Domain.Appointments;
 using VetClinic.Domain.Audit;
 
 namespace VetClinic.Application.Appointments;
@@ -44,6 +45,9 @@ public sealed class ChangeLineItemHandler(
         {
             return;
         }
+
+        await LineItemChange.ThrowIfTotalWouldNotCoverPaymentsAsync(
+            appointments, appointmentId, item.Id, LineItem.AmountOf(quantity!.Value, item.UnitPrice), cancellationToken);
 
         var oldValue = LineItemChange.Describe(item.Name, item.Quantity, item.UnitPrice);
         appointment.ChangeQuantity(actor, item, quantity!.Value);

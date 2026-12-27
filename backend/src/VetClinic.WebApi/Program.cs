@@ -58,6 +58,7 @@ builder.Services.AddScoped<RemoveLineItemHandler>();
 builder.Services.AddScoped<AddPrescriptionHandler>();
 builder.Services.AddScoped<ChangePrescriptionHandler>();
 builder.Services.AddScoped<RemovePrescriptionHandler>();
+builder.Services.AddScoped<RecordPaymentHandler>();
 builder.Services.AddScoped<GetAuditLogHandler>();
 
 var app = builder.Build();

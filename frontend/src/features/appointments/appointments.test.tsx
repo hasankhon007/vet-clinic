@@ -4,7 +4,7 @@ import { startSession } from '../../shared/api/session'
 import { fromDateTimeInput } from '../../shared/clinicTime'
 import { fakeApi, json, problem } from '../../test/fakeApi'
 import { renderApp } from '../../test/renderApp'
-import type { Appointment, AppointmentStatus, AuditEntry, LineItem, Prescription } from './api'
+import type { Appointment, AppointmentStatus, AuditEntry, LineItem, Payment, Prescription } from './api'
 
 const rex = {
   id: 'pet-1',
@@ -50,6 +50,9 @@ const visit: Appointment = {
   lineItems: [],
   total: 0,
   prescriptions: [],
+  payments: [],
+  balance: 0,
+  canRecordPayment: false,
 }
 
 const overlap = 'The veterinarian has another appointment at this time.'
@@ -1212,6 +1215,155 @@ describe('prescriptions', () => {
     expect(section().queryByRole('button')).toBeNull()
     expect(section().queryByRole('textbox')).toBeNull()
     expect(section().queryByRole('combobox')).toBeNull()
+  })
+})
+
+describe('payments', () => {
+  const paymentsPath = 'POST /api/appointments/appointment-1/payments'
+  const payment: Payment = {
+    id: 'payment-1',
+    amount: 100,
+    date: '2030-01-08T06:30:00+00:00',
+    recordedById: 'admin-1',
+    recordedByName: 'Sam Fox',
+  }
+  // The balance is not what total and payments give, so that a value calculated in the browser would be noticed.
+  const ready: Appointment = { ...inStatus('Ready'), total: 201, balance: 201, canRecordPayment: true }
+  const partlyPaid: Appointment = { ...ready, payments: [payment], balance: 101.5 }
+
+  function section() {
+    return within(screen.getByRole('region', { name: 'Payments' }))
+  }
+
+  function dialog() {
+    return within(screen.getByRole('dialog', { name: 'Record payment' }))
+  }
+
+  async function confirmPayment(user: ReturnType<typeof renderApp>['user']) {
+    await user.click(dialog().getByRole('button', { name: 'Record payment' }))
+  }
+
+  it('asks before recording a payment, and "Back" sends no request and keeps the amount', async () => {
+    const api = signedInAs('Administrator', { 'GET /api/appointments/appointment-1': () => json(ready) })
+    const { user } = renderApp('/appointments/appointment-1')
+    const amount = await screen.findByLabelText<HTMLInputElement>('Payment amount')
+
+    await user.type(amount, '100')
+    await user.click(section().getByRole('button', { name: 'Record payment' }))
+    expect(dialog().getByText('Amount: 100.00')).toBeDefined()
+    expect(dialog().getByText('A payment cannot be changed or deleted.')).toBeDefined()
+    await user.click(dialog().getByRole('button', { name: 'Back' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(amount.value).toBe('100')
+    expect(api.requests.some((r) => r.method === 'POST')).toBe(false)
+  })
+
+  it('sends exactly one request when the payment is confirmed', async () => {
+    let stored = ready
+    const api = signedInAs('Administrator', {
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [paymentsPath]: () => json((stored = partlyPaid)),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.type(await screen.findByLabelText('Payment amount'), '100')
+    await user.click(section().getByRole('button', { name: 'Record payment' }))
+    expect(api.requests.some((r) => r.method === 'POST')).toBe(false)
+    await user.dblClick(dialog().getByRole('button', { name: 'Record payment' }))
+
+    expect(await section().findByText('Balance: 101.50')).toBeDefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(api.requests.filter((r) => r.method === 'POST').map((r) => r.body)).toEqual([{ amount: 100 }])
+  })
+
+  // AC-7, BR-11
+  it('records a payment and shows it with the balance of the server', async () => {
+    let stored = ready
+    const api = signedInAs('Administrator', {
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [paymentsPath]: () => json((stored = partlyPaid)),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+    const amount = await screen.findByLabelText<HTMLInputElement>('Payment amount')
+    expect(section().getByText('Balance: 201.00')).toBeDefined()
+    expect(section().getByText('No payments are recorded.')).toBeDefined()
+
+    await user.type(amount, '100.00')
+    await user.click(section().getByRole('button', { name: 'Record payment' }))
+    await confirmPayment(user)
+
+    expect(await section().findByText('Balance: 101.50')).toBeDefined()
+    expect(section().getByRole('row', { name: '2030-01-08 11:30 100.00 Sam Fox' })).toBeDefined()
+    expect(amount.value).toBe('')
+    expect(api.requests.find((r) => r.method === 'POST')?.body).toEqual({ amount: 100 })
+  })
+
+  it('shows the message of a wrong amount next to the field and why an amount over the balance is refused', async () => {
+    const invalid = 'Enter an amount above zero, such as 100.00.'
+    const tooMuch = 'The amount is larger than the balance of 101.00.'
+    signedInAs('Administrator', {
+      'GET /api/appointments/appointment-1': () => json(partlyPaid),
+      [paymentsPath]: ({ body }) =>
+        (body as { amount: number }).amount === 0
+          ? problem(400, { errors: { amount: [invalid] } })
+          : problem(409, { detail: tooMuch }),
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+    const amount = await screen.findByLabelText<HTMLInputElement>('Payment amount')
+
+    await user.type(amount, '0')
+    await user.click(section().getByRole('button', { name: 'Record payment' }))
+    await confirmPayment(user)
+    expect(await section().findByText(invalid)).toBeDefined()
+    expect(amount.getAttribute('aria-invalid')).toBe('true')
+
+    await user.clear(amount)
+    await user.type(amount, '101.01')
+    await user.click(section().getByRole('button', { name: 'Record payment' }))
+    await confirmPayment(user)
+
+    expect((await section().findByRole('alert')).textContent).toBe(tooMuch)
+    expect(amount.value).toBe('101.01')
+  })
+
+  it.each(['Administrator', 'Veterinarian'])('has no form for this %s when the server does not allow it', async (role) => {
+    signedInAs(role, {
+      'GET /api/appointments/appointment-1': () => json({ ...partlyPaid, canRecordPayment: false }),
+    })
+    renderApp('/appointments/appointment-1')
+
+    expect(await screen.findByRole('row', { name: /100\.00 Sam Fox/ })).toBeDefined()
+    expect(section().getByText('Balance: 101.50')).toBeDefined()
+    expect(screen.queryByLabelText('Payment amount')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Record payment' })).toBeNull()
+  })
+
+  // AC-3: the server is faked; it offers each next status.
+  it('takes a ready appointment through payment, Paid and Closed', async () => {
+    let stored: Appointment = { ...ready, availableTransitions: [{ to: 'Paid', requiresReason: false }] }
+    signedInAs('Administrator', {
+      'GET /api/appointments/appointment-1': () => json(stored),
+      [paymentsPath]: () =>
+        json((stored = { ...stored, payments: [{ ...payment, amount: 201 }], balance: 0, canRecordPayment: false })),
+      [transitionsPath]: ({ body }) => {
+        const to = (body as { to: AppointmentStatus }).to
+        const next: Appointment['availableTransitions'] = to === 'Paid' ? [{ to: 'Closed', requiresReason: false }] : []
+        return json((stored = { ...stored, status: to, availableTransitions: next }))
+      },
+    })
+    const { user } = renderApp('/appointments/appointment-1')
+
+    await user.type(await screen.findByLabelText('Payment amount'), '201')
+    await user.click(screen.getByRole('button', { name: 'Record payment' }))
+    await confirmPayment(user)
+    expect(await section().findByText('Balance: 0.00')).toBeDefined()
+
+    await user.click(screen.getByRole('button', { name: 'Move to Paid' }))
+    await user.click(await screen.findByRole('button', { name: 'Move to Closed' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move to Closed' }))
+
+    await waitFor(() => expect(shownStatus()).toBe('Closed'))
   })
 })
 

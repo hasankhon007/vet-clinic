@@ -28,6 +28,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<Prescription> Prescriptions => Set<Prescription>();
 
+    public DbSet<Payment> Payments => Set<Payment>();
+
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     // The overloads without the flag call these two.

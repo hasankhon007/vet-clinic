@@ -45,6 +45,15 @@ export interface Prescription {
   durationDays: number
 }
 
+export interface Payment {
+  id: string
+  amount: number
+  /** ISO 8601 in UTC. */
+  date: string
+  recordedById: string
+  recordedByName: string
+}
+
 export interface Appointment {
   id: string
   petId: string
@@ -73,6 +82,11 @@ export interface Appointment {
   /** Of all line items. */
   total: number
   prescriptions: Prescription[]
+  payments: Payment[]
+  /** The total less the payments, as the server calculated it. */
+  balance: number
+  /** Whether the signed-in user may record a payment now. */
+  canRecordPayment: boolean
 }
 
 export interface AuditEntry {
@@ -81,16 +95,24 @@ export interface AuditEntry {
   userName: string
   /** ISO 8601 in UTC. */
   time: string
-  action: 'Booked' | 'StatusChanged' | 'LineItemAdded' | 'LineItemQuantityChanged' | 'LineItemRemoved'
+  action: 'Booked' | 'StatusChanged' | 'LineItemAdded' | 'LineItemQuantityChanged' | 'LineItemRemoved' | 'PaymentRecorded'
   oldValue: string | null
   newValue: string | null
   reason: string | null
 }
 
-/** The list leaves out the long medical texts, the line items and the prescriptions. */
+/** The list leaves out the long medical texts, the line items, the prescriptions and the payments. */
 export type AppointmentListItem = Omit<
   Appointment,
-  'anamnesis' | 'examinationNotes' | 'diagnosis' | 'lineItems' | 'total' | 'prescriptions'
+  | 'anamnesis'
+  | 'examinationNotes'
+  | 'diagnosis'
+  | 'lineItems'
+  | 'total'
+  | 'prescriptions'
+  | 'payments'
+  | 'balance'
+  | 'canRecordPayment'
 >
 
 export interface AppointmentList {
@@ -238,4 +260,11 @@ export function changePrescription(
 
 export function removePrescription(appointmentId: string, prescriptionId: string): Promise<Appointment> {
   return apiRequest(`${prescriptionsPath(appointmentId)}/${encodeURIComponent(prescriptionId)}`, { method: 'DELETE' })
+}
+
+export function recordPayment(appointmentId: string, amount: number | null): Promise<Appointment> {
+  return apiRequest(`/api/appointments/${encodeURIComponent(appointmentId)}/payments`, {
+    method: 'POST',
+    body: { amount },
+  })
 }

@@ -475,3 +475,38 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - BR-22 added to `TASK.md` and `PLAN.md`. Migration `AddPrescriptionMedication` gives existing prescriptions the name and dosage form that the price list has when it runs.
   - New tests: `Prescription_keeps_the_name_and_dosage_form_it_was_written_with` (Domain), `Later_medication_changes_do_not_affect_existing_prescriptions`, `PrescriptionMedicationMigrationTests.Existing_prescriptions_get_the_name_and_dosage_form_of_their_medication`.
   - Checks: build 0 warnings and 0 errors, Domain 266 passed, Integration 578 passed, 0 failed, 0 skipped, no pending model changes, frontend 148 passed, lint and build succeeded.
+
+## Increment 17: Payments, balance and closing
+
+- **Date:** 2026-12-27
+- **Result:** completed
+- **Built:**
+  - Endpoint for administrators: `POST /api/appointments/{id}/payments` (`{ amount }`, 200 with the appointment). No route changes or removes a payment.
+  - The single appointment has `payments` (`{ id, amount, date, recordedById, recordedByName }`, in the order recorded), `balance` and `canRecordPayment` for the user who reads it. The list has none of them.
+  - Domain: `Payment` (`IsValidAmount`, `BalanceOf`, `Covers`), `Appointment.RecordPayment` and `AcceptsPayments`; `AuditAction.PaymentRecorded`. Application: `RecordPaymentHandler`; BR-12 in `ChangeLineItemHandler` and `RemoveLineItemHandler`.
+  - Table `Payments`, migration `AddPayments`, with the check constraint `CK_Payments_Amount`. The guard facts use the real balance.
+  - UI: section "Payments" on the page `/appointments/:id` (`Payments`), with the balance and the payment form. Recording asks for confirmation (`ConfirmDialog`), shows the amount and says that a payment cannot be changed or deleted. `.claude/rules/ui.md` lists payments in its confirmation rule. README updated. No new packages.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 285 passed, Integration 603 passed, 0 failed, 0 skipped (before: 266 and 578). `dotnet build --no-incremental`: 0 warnings, 0 errors. No pending model changes. `npm --prefix frontend test`: 155 passed (before: 148); lint and build succeeded.
+- **Criteria:** the backend tests are in `PaymentApiTests`.
+  - AC-7: `After_100_00_of_201_00_the_balance_is_101_00_and_101_01_returns_409`.
+  - T4: `T4_returns_409_while_something_is_owed_and_succeeds_once_the_balance_is_zero`, which goes on to `Closed`.
+  - Other status 409: `Payment_in_another_status_returns_409_and_records_nothing` (seven statuses). Amount 0 400: `Invalid_amount_returns_400_naming_it_and_records_nothing`. Veterinarian 403: `Only_an_administrator_may_record_a_payment`.
+  - Audit: `Payments_have_the_server_time_and_recorder_and_are_each_recorded_in_the_audit_log`.
+  - BR-12: `After_R3_the_total_cannot_become_lower_than_the_amount_paid`.
+  - AC-3, the whole path over the API: `Appointment_goes_from_Scheduled_to_Closed_with_a_payment_in_two_parts`.
+  - Confirmation: `asks before recording a payment, and "Back" sends no request and keeps the amount` and `sends exactly one request when the payment is confirmed`.
+  - Parallel: `Two_parallel_payments_that_together_exceed_the_balance_record_only_one` and `Payment_waits_for_a_payment_in_progress_and_counts_it`. Both failed three times out of three with `FOR UPDATE` temporarily removed.
+  - Frontend: group `payments` in `appointments.test.tsx`.
+  - UI path: the test `takes a ready appointment through payment, Paid and Closed`, a successful build, and the whole path from booking to `Closed` in headless Chrome with the seeded administrator and veterinarian, the API, the Vite server and a throwaway database, which was removed. The pet and the service were created through the API first.
+- **Manual checks:** the path `Scheduled` to `Closed` with `admin@vetclinic.local` and `vet@vetclinic.local`, with a payment in two parts.
+- **Decisions and deviations:**
+  - A payment answers 200 with the appointment, not 201, as for line items.
+  - The status is checked before the amount, so a wrong amount outside `Ready` returns 409.
+  - `canRecordPayment` is true for an administrator while the appointment is `Ready` and the balance is above zero.
+  - `recordedById` is the employee ID of the administrator.
+  - BR-12 is checked when a quantity is changed and when an item is removed. Adding an item cannot lower the total.
+  - After review, the user asked for the confirmation dialog. A refused payment closes it, and the message is shown by the form. Text that is not a number is sent without a confirmation, because it cannot record anything.
+  - Payments have no database trigger against changes, unlike audit entries. No requirement asks for one.
+  - `AppointmentApiTests` and `AppointmentAssert` got the three new response fields. No assertion was removed.
+- **For later increments:**
+  - Increment 19: `AppointmentDetails.Payments` and `Balance` are the read model; `AppointmentStore.FindDetailsAsync` fills them. `canRecordPayment` is false for a pet owner. The seeded closed appointment needs a payment equal to its total.
