@@ -33,6 +33,7 @@ builder.Services.AddScoped<CreateOwnerLoginHandler>();
 builder.Services.AddScoped<DeleteOwnerHandler>();
 builder.Services.AddScoped<SearchPetsHandler>();
 builder.Services.AddScoped<GetPetHandler>();
+builder.Services.AddScoped<GetPetHistoryHandler>();
 builder.Services.AddScoped<CreatePetHandler>();
 builder.Services.AddScoped<UpdatePetHandler>();
 builder.Services.AddScoped<DeletePetHandler>();

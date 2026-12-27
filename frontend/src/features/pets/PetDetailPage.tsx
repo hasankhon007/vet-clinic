@@ -4,6 +4,7 @@ import { DeletedNotice } from '../../shared/ui/DeletedNotice'
 import { useCurrentUser } from '../auth/api'
 import { deletePet, petsKey } from './api'
 import { LoadedPet } from './LoadedPet'
+import { PetHistory } from './PetHistory'
 
 export function PetDetailPage() {
   const { data: user } = useCurrentUser()
@@ -50,6 +51,7 @@ export function PetDetailPage() {
             <dt className="text-slate-600">Chip number</dt>
             <dd>{pet.chipNumber ?? 'None'}</dd>
           </dl>
+          <PetHistory key={pet.id} petId={pet.id} />
         </>
       )}
     </LoadedPet>

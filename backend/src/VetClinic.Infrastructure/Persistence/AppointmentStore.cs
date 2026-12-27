@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using VetClinic.Application.Appointments;
 using VetClinic.Application.Errors;
+using VetClinic.Application.Pets;
 using VetClinic.Domain.Appointments;
+using VetClinic.Domain.Catalog;
 using VetClinic.Infrastructure.Persistence.Configurations;
 
 namespace VetClinic.Infrastructure.Persistence;
@@ -60,6 +62,52 @@ internal sealed class AppointmentStore(AppDbContext dbContext) : IAppointmentSto
             : [];
 
         return new AppointmentPage(items, page, pageSize, totalCount);
+    }
+
+    public async Task<PetHistory> GetPetHistoryAsync(Guid petId, CancellationToken cancellationToken)
+    {
+        var visits = await (
+            from appointment in dbContext.Appointments.AsNoTracking()
+            where appointment.PetId == petId
+            join veterinarian in dbContext.Employees on appointment.VeterinarianId equals veterinarian.Id
+            orderby appointment.StartTime descending, appointment.Id descending
+            select new
+            {
+                appointment.Id,
+                appointment.StartTime,
+                appointment.VeterinarianId,
+                VeterinarianName = veterinarian.FullName,
+                appointment.Status,
+                appointment.Diagnosis,
+                appointment.Weight,
+            }).ToListAsync(cancellationToken);
+
+        var counted = visits.Where(visit => Appointment.CountsForPetCard(visit.Status)).ToList();
+        var countedIds = counted.Select(visit => visit.Id).ToArray();
+        // The category is that of the service now. The name is that of the item (BR-9).
+        var vaccinations = await (
+            from item in dbContext.LineItems.AsNoTracking()
+            where countedIds.Contains(item.AppointmentId)
+            join service in dbContext.Services on item.ServiceId equals (Guid?)service.Id
+            where service.Category == ServiceCategory.Vaccination
+            join appointment in dbContext.Appointments on item.AppointmentId equals appointment.Id
+            orderby appointment.StartTime descending, appointment.Id descending, item.Id
+            select new PetHistoryVaccination(
+                item.Id, appointment.Id, appointment.StartTime, item.Name, item.Quantity))
+            .ToListAsync(cancellationToken);
+
+        return new PetHistory(
+            [.. visits.Select(visit => new PetHistoryAppointment(
+                visit.Id,
+                visit.StartTime,
+                visit.VeterinarianId,
+                visit.VeterinarianName,
+                visit.Status,
+                visit.Diagnosis))],
+            [.. Enumerable.Reverse(counted)
+                .Where(visit => visit.Weight is not null)
+                .Select(visit => new PetHistoryWeight(visit.Id, visit.StartTime, visit.Weight!.Value))],
+            vaccinations);
     }
 
     public Task<bool> AnyOpenAsync(Guid[] petIds, CancellationToken cancellationToken) =>

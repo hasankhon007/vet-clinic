@@ -89,7 +89,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 | 15 | Line items and total | 7, 14 | completed |
 | 16 | Prescriptions | 7, 14 | completed |
 | 17 | Payments, balance and closing | 15 | completed |
-| 18 | Pet card history | 13, 15 | pending |
+| 18 | Pet card history | 13, 15 | completed |
 | 19 | Pet owner read API | 13, 16, 17, 18 | pending |
 | 20 | Employee deactivation | 4, 9 | pending |
 | 21 | Pet owner screens and release check | 19, 20 | pending |
@@ -530,7 +530,7 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 - [x] In the UI one appointment is taken through `Scheduled`, `CheckedIn`, `InProgress`, `Ready`, `Paid`, `Closed` with the seeded accounts.
 
 ### Increment 18: Pet card history
-- **Status:** pending
+- **Status:** completed
 - **Depends on:** 13, 15
 - **Covers:** BR-7, BR-18, AC-13
 
@@ -547,9 +547,9 @@ The finished plan delivers a web application for one clinic: role-based sign-in,
 **Provides for later increments:** pet history endpoint and view components.
 
 **Completion criteria:**
-- [ ] `dotnet test backend/VetClinic.slnx` passes with tests showing: only vaccination-category line items are listed as vaccinations; weight history holds the recorded weights in date order; staff get the history of a soft-deleted pet.
-- [ ] A test records a weight in `InProgress`, rolls back with R2, cancels with T9 and shows that the weight is not in the pet's weight history.
-- [ ] `npm --prefix frontend test` passes with a test rendering the three history sections and the empty state.
+- [x] `dotnet test backend/VetClinic.slnx` passes with tests showing: only vaccination-category line items are listed as vaccinations; weight history holds the recorded weights in date order; staff get the history of a soft-deleted pet.
+- [x] A test records a weight in `InProgress`, rolls back with R2, cancels with T9 and shows that the weight is not in the pet's weight history.
+- [x] `npm --prefix frontend test` passes with a test rendering the three history sections and the empty state.
 
 ### Increment 19: Pet owner read API
 - **Status:** pending

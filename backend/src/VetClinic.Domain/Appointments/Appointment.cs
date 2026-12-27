@@ -212,6 +212,12 @@ public sealed class Appointment
         prescription.SetInstructions(dosage, frequency, durationDays);
     }
 
+    /// <summary>
+    /// Whether the weight and the vaccinations of an appointment in this status belong to the pet card (BR-7). A
+    /// cancelled visit contributes neither.
+    /// </summary>
+    public static bool CountsForPetCard(AppointmentStatus status) => status != AppointmentStatus.Cancelled;
+
     /// <summary>BR-11: payments are accepted only while the appointment is ready.</summary>
     public static bool AcceptsPayments(AppointmentStatus status) => status == AppointmentStatus.Ready;
 

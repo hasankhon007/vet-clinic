@@ -1,3 +1,4 @@
+using VetClinic.Application.Pets;
 using VetClinic.Domain.Appointments;
 
 namespace VetClinic.Application.Appointments;
@@ -10,6 +11,9 @@ public interface IAppointmentStore
     /// <summary>One page of the matching appointments, ordered by start, and the number of all of them.</summary>
     Task<AppointmentPage> ListAsync(
         AppointmentFilter filter, int page, int pageSize, CancellationToken cancellationToken);
+
+    /// <summary>The history on the card of this pet. Empty lists when the pet has no appointments.</summary>
+    Task<PetHistory> GetPetHistoryAsync(Guid petId, CancellationToken cancellationToken);
 
     /// <summary>Whether any of these pets has an appointment that is not in a terminal status (BR-16).</summary>
     Task<bool> AnyOpenAsync(Guid[] petIds, CancellationToken cancellationToken);

@@ -510,3 +510,28 @@ What each increment really built, with its test results. `context/PLAN.md` holds
   - `AppointmentApiTests` and `AppointmentAssert` got the three new response fields. No assertion was removed.
 - **For later increments:**
   - Increment 19: `AppointmentDetails.Payments` and `Balance` are the read model; `AppointmentStore.FindDetailsAsync` fills them. `canRecordPayment` is false for a pet owner. The seeded closed appointment needs a payment equal to its total.
+
+## Increment 18: Pet card history
+
+- **Date:** 2026-12-27
+- **Result:** completed
+- **Built:**
+  - Endpoint for staff: `GET /api/pets/{id}/history`, also for a deleted pet; 404 for an unknown one. It returns `appointments` (`{ id, startTime, veterinarianId, veterinarianName, status, diagnosis }`, latest first), `weights` (`{ appointmentId, startTime, weight }`, earliest first) and `vaccinations` (`{ lineItemId, appointmentId, startTime, name, quantity }`, latest first). Not paginated.
+  - Domain: `Appointment.CountsForPetCard`. Application: `GetPetHistoryHandler`, `PetHistory` and its three records, `IAppointmentStore.GetPetHistoryAsync`. No schema change and no migration.
+  - UI: `features/pets/PetHistory` on the page `/pets/:id`, with the sections Appointments, Weight history and Vaccinations, each with links to the appointments and its own empty text. README updated. No new packages.
+- **Tests:** `dotnet test backend/VetClinic.slnx`: Domain 285 passed, Integration 615 passed, 0 failed, 0 skipped (before: 285 and 603). `dotnet build --no-incremental`: 0 warnings, 0 errors. `npm --prefix frontend test`: 160 passed, 0 failed, 0 skipped (before: 155); lint and build succeeded.
+- **Criteria:** the backend tests are in `PetHistoryApiTests`.
+  - Vaccinations only: `Only_line_items_of_vaccination_services_are_listed_as_vaccinations_latest_first` (every service category and a medication).
+  - Weights in date order: `Weight_history_holds_the_recorded_weights_in_date_order`.
+  - Deleted pet: `Staff_get_the_history_of_a_soft_deleted_pet` (administrator and veterinarian, deleted through the API).
+  - R2 and T9: `Weight_of_an_appointment_rolled_back_with_R2_and_cancelled_with_T9_leaves_the_history`.
+  - Frontend: group `pet card history` in `pets.test.tsx` (three sections for both staff roles, empty state, failure and retry, deleted pet opened from its appointment).
+  - With the cancelled filter and the category filter temporarily changed, three of the backend tests failed.
+- **Manual checks:** at `http://localhost:5173`, as `admin@vetclinic.local`, create a service of the category vaccination and book and check in an appointment with the seeded veterinarian. As `vet@vetclinic.local`, move it to In progress, save a weight and a diagnosis, and add the vaccination. Open the pet from the appointment and check the three sections and their links. Finish, pay and close the appointment, delete the pet as the administrator, and open its card again from the appointment. Not tried in a browser.
+- **Decisions and deviations:**
+  - "Past appointments" is read as every appointment of the pet, so booked future and cancelled ones are listed too, each with its status. The plan names no date filter.
+  - A cancelled appointment stays in the appointment list with any diagnosis it had before R2; only its weight and vaccinations are left out.
+  - A vaccination is decided by the category the service has now, because line items copy the name and price only (BR-9). Changing a service's category therefore changes what past cards show.
+- **For later increments:**
+  - Increment 19: `GetPetHistoryHandler` also answers for a deleted pet. For a pet owner it must check ownership and answer 404 for a deleted pet (A14). The endpoint is in the staff group of `PetEndpoints`.
+  - Increment 21: `PetHistory` links to `/appointments/:id`, which is a staff route.

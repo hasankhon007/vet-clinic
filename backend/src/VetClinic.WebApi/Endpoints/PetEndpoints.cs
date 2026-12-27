@@ -20,6 +20,10 @@ public static class PetEndpoints
         reads.MapGet("/{id:guid}", async (Guid id, GetPetHandler handler, CancellationToken cancellationToken) =>
             TypedResults.Ok(ToResponse(await handler.HandleAsync(id, cancellationToken))));
 
+        reads.MapGet("/{id:guid}/history", async (
+            Guid id, GetPetHistoryHandler handler, CancellationToken cancellationToken) =>
+            TypedResults.Ok(ToResponse(await handler.HandleAsync(id, cancellationToken))));
+
         writes.MapPost("/", async (
             CreatePetRequest request, CreatePetHandler handler, CancellationToken cancellationToken) =>
         {
@@ -58,6 +62,23 @@ public static class PetEndpoints
 
         return endpoints;
     }
+
+    private static PetHistoryResponse ToResponse(PetHistory history) => new(
+        [.. history.Appointments.Select(appointment => new PetHistoryAppointmentResponse(
+            appointment.Id,
+            appointment.StartTime,
+            appointment.VeterinarianId,
+            appointment.VeterinarianName,
+            appointment.Status.ToString(),
+            appointment.Diagnosis))],
+        [.. history.Weights.Select(weight => new PetHistoryWeightResponse(
+            weight.AppointmentId, weight.StartTime, weight.Weight))],
+        [.. history.Vaccinations.Select(vaccination => new PetHistoryVaccinationResponse(
+            vaccination.LineItemId,
+            vaccination.AppointmentId,
+            vaccination.StartTime,
+            vaccination.Name,
+            vaccination.Quantity))]);
 
     private static PetResponse ToResponse(PetDetails pet) => new(
         pet.Id,
